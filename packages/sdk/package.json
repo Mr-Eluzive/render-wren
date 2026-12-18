@@ -1,0 +1,16 @@
+{
+  "name": "@renderwren/sdk",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": "./index.ts",
+  "scripts": {
+    "generate": "openapi-typescript ../contracts/openapi.json -o generated.ts"
+  },
+  "dependencies": {
+    "openapi-fetch": "0.17.0"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0"
+  }
+}
