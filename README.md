@@ -1,6 +1,13 @@
 # RenderWren
 
-Self-hosted visual regression testing for UI components. This repository currently contains the development tools only.
+RenderWren is a planned open-source, on-premises visual regression and accessibility review tool. All features will be available without a paywall. This repository contains the design and development tools. There is no runnable application yet.
+
+## Project plan
+
+- [Requirements and acceptance scenarios](docs/requirements.md)
+- [Chromatic feature comparison and sources](docs/chromatic.md)
+- [Architecture and six decision records](docs/architecture.md)
+- [Execution plan and release checks](docs/plan.md)
 
 ## Using pstack with Codex
 
