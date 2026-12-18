@@ -39,3 +39,9 @@ The requested licensing direction is maximum reuse. See [ADR 006](adr/006-licens
 
 - R10. A local or CI CLI captures screenshots and accessibility findings. By default, pending visual changes and new serious or critical violations block CI. Either condition independently blocks. Execution errors cannot pass.
 - R11. Allow anyone to use, modify, fork and redistribute RenderWren, including commercially. Keep every feature available on premises.
+
+## Developer integration requirements
+
+- R12. Ship a separate React reference app in the monorepo. Its [Storybook controls](chromatic.md#reference-app-and-comparison-protocol) must reproduce visual-only, accessibility-only and combined failures in isolation.
+- R13. Provide a manual comparison against Chromatic using only the synthetic reference build. The product and its release checks work with no Chromatic credentials or network access.
+- R14. Create and exercise [verification skills](verification.md) as each component becomes runnable. Verify persisted worker results without recomputing differences in the browser.

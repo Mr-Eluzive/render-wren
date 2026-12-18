@@ -35,10 +35,11 @@ flowchart LR
 
 | Location | Responsibility |
 | --- | --- |
+| apps/reference | Standalone React consumer and Storybook for [integration and optional Chromatic comparisons](chromatic.md#reference-app-and-comparison-protocol). |
 | apps/web | React routes, accessible controls and presentation. Uses the public SDK only. |
 | apps/cli | Git discovery, capture orchestration, submission, polling and exit status |
 | apps/api | HTTP routing, authentication, rate limiting and streaming |
-| apps/worker | Job leases, bounded execution and retries |
+| apps/worker | Node.js job leases, bounded execution, persisted review summaries, thumbnails, masks and retries |
 | packages/contracts, packages/sdk | OpenAPI 3.1, JSON Schema for manifests, generated client, compatibility fixtures |
 | packages/domain | Grant resolution, baseline selection, review transitions and CI verdict. No framework imports. |
 | packages/db | PostgreSQL migrations, repositories and transaction boundaries |

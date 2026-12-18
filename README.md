@@ -8,6 +8,8 @@ RenderWren is a planned open-source, on-premises visual regression and accessibi
 - [Chromatic feature comparison and sources](docs/chromatic.md)
 - [Architecture and six decision records](docs/architecture.md)
 - [Execution plan and release checks](docs/plan.md)
+- [Verification skills by milestone](docs/verification.md)
+- [React reference app and optional Chromatic comparison](docs/chromatic.md#reference-app-and-comparison-protocol)
 
 ## Using pstack with Codex
 
