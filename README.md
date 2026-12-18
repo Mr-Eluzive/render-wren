@@ -1,0 +1,11 @@
+# RenderWren
+
+Self-hosted visual regression testing for UI components. This repository currently contains the development tools only.
+
+## Using pstack with Codex
+
+Open the repository in a fresh Codex session and select `$poteto-mode` from the skills menu. Try this prompt first.
+
+> $poteto-mode Plan a test for comparing two identical screenshots. Do not edit files.
+
+The [pstack skills](.agents/skills/pstack/skills) are a project-local copy from [cursor/plugins](https://github.com/cursor/plugins/tree/6ddd43568b1b1629fa4a51a7e834324e8fae88eb/pstack) under the [MIT license](.agents/skills/pstack/LICENSE). No global plugin installation is required. This is an unofficial Codex integration. Cursor model selection, custom agents and companion plugins are unavailable here.
