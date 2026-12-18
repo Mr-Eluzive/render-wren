@@ -1,0 +1,176 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "RenderWren fixture API",
+    "version": "1.0.0",
+    "description": "Stateless contract examples. Every valid submission returns the fixture ID. No upload or review state is stored."
+  },
+  "security": [{ "bearer": [] }],
+  "paths": {
+    "/api/v1/projects/{p}/runs": {
+      "post": {
+        "operationId": "createRun",
+        "summary": "Validate a manifest and list distinct PNG digests",
+        "parameters": [
+          { "name": "p", "in": "path", "required": true, "schema": { "type": "string" }, "example": "demo" },
+          {
+            "name": "Idempotency-Key", "in": "header", "required": true,
+            "schema": { "type": "string", "pattern": "^[!-~]{1,128}$" },
+            "example": "demo-1"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ManifestV1" },
+              "example": {
+                "version": 1,
+                "suite": "controls",
+                "producer": "neutral@1.0.0",
+                "profileHash": "435eb18d726e4ec6f4a9461ae7e5d43908ae8984cb5c25d1c600ffab83041c31",
+                "environment": {
+                  "browser": "chromium-131.0.6778.33", "fonts": "noto-sans-2.014", "locale": "en-US",
+                  "motion": "reduce", "scale": "1", "timeZone": "UTC"
+                },
+                "rulesetHash": "2f2e6d993d0c7015213d17c9dd7f0db0d83f10bc1deeedcbb9f9a34f71432695",
+                "git": {
+                  "branch": "feature/controls", "sha": "0123456789abcdef0123456789abcdef01234567",
+                  "parents": { "0123456789abcdef0123456789abcdef01234567": [] }, "shallow": false
+                },
+                "inventory": { "complete": true, "expected": ["[\"save\",\"light\",\"1280x720\"]"] },
+                "cases": [{
+                  "id": "save", "mode": "light", "viewport": "1280x720", "status": "captured",
+                  "image": {
+                    "sha256": "431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460",
+                    "bytes": 68, "mediaType": "image/png"
+                  },
+                  "scan": { "status": "ok", "issues": [], "incomplete": [] }
+                }]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Valid submission. The review URL is a placeholder.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Submission" },
+                "example": {
+                  "id": "fixture",
+                  "reviewUrl": "/runs/fixture",
+                  "missingDigests": ["431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460"]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Problem" },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "413": { "$ref": "#/components/responses/Problem" },
+          "415": { "$ref": "#/components/responses/Problem" },
+          "422": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/runs/{r}": {
+      "get": {
+        "operationId": "getRun",
+        "summary": "Read the fixed example run",
+        "parameters": [
+          { "name": "r", "in": "path", "required": true, "schema": { "type": "string" }, "example": "fixture" }
+        ],
+        "responses": {
+          "200": {
+            "description": "An initial comparison awaiting visual approval.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Run" },
+                "example": {
+                  "id": "fixture", "suite": "controls", "branch": "feature/controls",
+                  "sha": "0123456789abcdef0123456789abcdef01234567",
+                  "state": "complete", "progress": { "completed": 1, "total": 1 },
+                  "baselineId": null, "counts": { "added": 1, "changed": 0, "removed": 0, "issues": 0 },
+                  "verdict": "blocked"
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": { "bearer": { "type": "http", "scheme": "bearer" } },
+    "schemas": {
+      "ManifestV1": { "$ref": "./manifest.schema.json#/$defs/ManifestV1" },
+      "Submission": {
+        "type": "object",
+        "required": ["id", "reviewUrl", "missingDigests"],
+        "properties": {
+          "id": { "type": "string" },
+          "reviewUrl": { "type": "string", "format": "uri-reference" },
+          "missingDigests": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[0-9a-f]{64}$" } }
+        }
+      },
+      "Run": {
+        "type": "object",
+        "required": ["id", "suite", "branch", "sha", "state", "progress", "baselineId", "counts", "verdict"],
+        "properties": {
+          "id": { "type": "string" },
+          "suite": { "type": "string" },
+          "branch": { "type": "string" },
+          "sha": { "type": "string" },
+          "state": { "enum": ["uploading", "queued", "comparing", "complete", "failed"] },
+          "progress": {
+            "type": "object", "required": ["completed", "total"],
+            "properties": {
+              "completed": { "type": "integer", "minimum": 0 },
+              "total": { "type": "integer", "minimum": 0 }
+            }
+          },
+          "baselineId": { "type": ["string", "null"] },
+          "counts": {
+            "type": "object", "required": ["added", "changed", "removed", "issues"],
+            "properties": {
+              "added": { "type": "integer", "minimum": 0 },
+              "changed": { "type": "integer", "minimum": 0 },
+              "removed": { "type": "integer", "minimum": 0 },
+              "issues": { "type": "integer", "minimum": 0 }
+            }
+          },
+          "verdict": { "enum": ["pending", "blocked", "passing"] }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "required": ["status", "title", "code", "requestId"],
+        "properties": {
+          "status": { "type": "integer" },
+          "title": { "type": "string" },
+          "code": {
+            "enum": [
+              "UNAUTHORIZED", "NOT_FOUND", "INVALID_IDEMPOTENCY_KEY", "BAD_REQUEST",
+              "UNSUPPORTED_MEDIA_TYPE", "MANIFEST_TOO_LARGE", "INVALID_MANIFEST",
+              "UNSUPPORTED_VERSION", "PROFILE_HASH_MISMATCH", "DUPLICATE_KEY", "MISSING_CASE",
+              "UNEXPECTED_CASE", "INCONSISTENT_EVIDENCE", "INTERNAL_ERROR"
+            ]
+          },
+          "requestId": { "type": "string" }
+        }
+      }
+    },
+    "responses": {
+      "Problem": {
+        "description": "Use code for error handling and requestId for diagnostics.",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" }
+          }
+        }
+      }
+    }
+  }
+}

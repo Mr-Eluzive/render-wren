@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "suite": "controls",
+  "producer": "neutral@1.0.0",
+  "profileHash": "435eb18d726e4ec6f4a9461ae7e5d43908ae8984cb5c25d1c600ffab83041c31",
+  "environment": {
+    "browser": "chromium-131.0.6778.33", "fonts": "noto-sans-2.014", "locale": "en-US",
+    "motion": "reduce", "scale": "1", "timeZone": "UTC"
+  },
+  "rulesetHash": "2f2e6d993d0c7015213d17c9dd7f0db0d83f10bc1deeedcbb9f9a34f71432695",
+  "git": {
+    "branch": "feature/controls", "sha": "0123456789abcdef0123456789abcdef01234567",
+    "parents": { "0123456789abcdef0123456789abcdef01234567": [] }, "shallow": false
+  },
+  "inventory": { "complete": true, "expected": ["[\"save\",\"light\",\"1280x720\"]"] },
+  "cases": [{
+    "id": "save", "mode": "light", "viewport": "1280x720", "status": "captured",
+    "image": {
+      "sha256": "431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460",
+      "bytes": 68, "mediaType": "image/png"
+    },
+    "scan": { "status": "ok", "issues": [], "incomplete": [] }
+  }]
+}
