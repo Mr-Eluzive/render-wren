@@ -12,7 +12,7 @@
         "operationId": "createRun",
         "summary": "Validate a manifest and list distinct PNG digests",
         "parameters": [
-          { "name": "p", "in": "path", "required": true, "schema": { "type": "string" }, "example": "demo" },
+          { "name": "p", "in": "path", "required": true, "schema": { "type": "string", "minLength": 1, "maxLength": 100 }, "example": "demo" },
           {
             "name": "Idempotency-Key", "in": "header", "required": true,
             "schema": { "type": "string", "pattern": "^[!-~]{1,128}$" },
@@ -78,7 +78,7 @@
         "operationId": "getRun",
         "summary": "Read the fixed example run",
         "parameters": [
-          { "name": "r", "in": "path", "required": true, "schema": { "type": "string" }, "example": "fixture" }
+          { "name": "r", "in": "path", "required": true, "schema": { "type": "string", "minLength": 1, "maxLength": 100 }, "example": "fixture" }
         ],
         "responses": {
           "200": {
@@ -96,6 +96,7 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/Problem" },
           "401": { "$ref": "#/components/responses/Problem" },
           "404": { "$ref": "#/components/responses/Problem" }
         }

@@ -16,10 +16,12 @@ try {
   assert.equal(unauthenticated.status, 401)
   const run = await sdk.GET("/api/v1/runs/{r}", { params: { path: { r: "fixture" } } })
   assert.equal(run.response.status, 200)
-  const { stdout } = await promisify(execFile)("curl", [
+  const curl = promisify(execFile)("curl", [
     "-q", "--fail", "--silent", "--show-error", "--noproxy", "*", "--max-time", "5",
-    "-H", `Authorization: Bearer ${token}`, origin + path,
+    "-H", "@-", origin + path,
   ])
+  curl.child.stdin!.end(`Authorization: Bearer ${token}\n`)
+  const { stdout } = await curl
   assert.deepEqual(run.data, JSON.parse(stdout))
   assert.equal(run.data?.id, "fixture")
   console.log("GET fixture: unauthenticated 401; SDK and curl 200 with identical JSON")

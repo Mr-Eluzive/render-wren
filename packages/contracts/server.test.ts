@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import api from "./openapi.json" with { type: "json" };
 import success from "../../fixtures/neutral/success.json" with { type: "json" };
 import { createClient, type ManifestV1 } from "../sdk/index.ts";
 import { createServer } from "./server.ts";
@@ -27,6 +29,20 @@ test("the stub requires a bearer token before parsing requests or serving docume
     headers: { authorization: "Bearer wrong", "content-type": "application/json" },
   });
   assert.equal(response.statusCode, 401);
+});
+
+test("routing errors authenticate first and do not echo the path", async (t) => {
+  const server = createServer(token);
+  t.after(() => server.close());
+  for (const id of ["x".repeat(101), "%zz"]) {
+    const url = `/api/v1/runs/${id}`;
+    assert.equal((await server.inject({ url })).statusCode, 401);
+    const result = await server.inject({ url, headers: { authorization } });
+    assert.equal(result.statusCode, 400);
+    assert.equal(result.json().code, "BAD_REQUEST");
+    assert.ok(result.json().requestId);
+    assert.ok(!result.body.includes(id));
+  }
 });
 
 test("the served OpenAPI example and its relative JSON Schema reference work offline", async (t) => {
@@ -72,6 +88,9 @@ test("the SDK submits a typed manifest and reads the fixed run over loopback", a
   assert.ok(invalid.error.requestId);
   const run = await client.GET("/api/v1/runs/{r}", { params: { path: { r: "fixture" } } });
   assert.equal(run.response.status, 200);
+  const validate = new Ajv2020().compile(api.components.schemas.Run);
+  assert.ok(validate(run.data), JSON.stringify(validate.errors));
+  assert.equal(validate({ ...run.data, counts: undefined }), false);
   assert.equal(run.data?.id, "fixture");
   assert.equal(run.data.state, "complete");
   assert.equal(run.data.verdict, "blocked");

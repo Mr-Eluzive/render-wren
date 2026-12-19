@@ -18,15 +18,23 @@ function problem(reply: FastifyReply, status: number, code: Problem["code"]) {
 
 export function createServer(token: string) {
   if (!token || /\s/.test(token)) throw new Error("Set RENDERWREN_TOKEN to a nonempty bearer token");
-  const server = Fastify({ bodyLimit: manifestByteLimit, requestIdHeader: false });
 
-  server.addHook("onRequest", async (request, reply) => {
+  function authorize(reply: FastifyReply) {
     reply.header("Cache-Control", "no-store");
-    if (request.headers.authorization !== `Bearer ${token}`) {
+    if (reply.request.headers.authorization !== `Bearer ${token}`) {
       reply.header("WWW-Authenticate", "Bearer");
       return problem(reply, 401, "UNAUTHORIZED");
     }
+  }
+  const server = Fastify({
+    bodyLimit: manifestByteLimit,
+    requestIdHeader: false,
+    routerOptions: { maxParamLength: 100 },
+    frameworkErrors(_error, _request, reply) {
+      return authorize(reply) ?? problem(reply, 400, "BAD_REQUEST");
+    },
   });
+  server.addHook("onRequest", async (_request, reply) => authorize(reply));
   server.setNotFoundHandler((_request, reply) => problem(reply, 404, "NOT_FOUND"));
   server.setErrorHandler((error, _request, reply) => {
     const status = error instanceof Error && "statusCode" in error ? error.statusCode : undefined;
