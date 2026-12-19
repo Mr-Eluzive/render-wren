@@ -1,0 +1,8 @@
+--- a/apps/reference/src/button.stories.tsx
++++ b/apps/reference/src/button.stories.tsx
+@@ -6,4 +6,4 @@
+ export const Primary = () => <Preview id="button--primary" />;
+-export const Secondary = () => <Preview id="button--secondary" />;
++export const Added = () => <Preview id="button--secondary" />;
+ export const Disabled = () => <Preview id="button--disabled" />;
+ export const IconOnly = () => <Preview id="button--icon-only" />;
