@@ -1,6 +1,37 @@
 # RenderWren
 
-RenderWren is a planned open-source, on-premises visual regression and accessibility review tool. All features will be available without a paywall. This repository contains the design and development tools. There is no runnable application yet.
+RenderWren is an open-source project for on-premises visual regression and accessibility review. Phase 01 provides a standalone React reference app, Storybook, and a local fixture API. Upload storage, comparisons, accounts, and review pages are planned.
+
+## Try the reference app
+
+Use Node 24.22.2 and pnpm 11.25.0. With Corepack enabled, run:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open [Wren Field Guide](http://127.0.0.1:5173/). Switch the species card to **Narrow**. Select **Dialog**, open **Record sighting**, and press Escape to return focus. **Open standalone** shows the current case without the gallery.
+
+In another terminal, run `pnpm storybook`. Compare [the open dialog](http://127.0.0.1:5173/case/dialog--open) with [its Storybook play function](http://127.0.0.1:6006/?path=/story/dialog--open). All 20 stories share components with the app.
+
+## Verify Phase 01
+
+For a clean, network-isolated run, follow [the Docker instructions](deploy/README.md). To check local edits, run:
+
+```sh
+pnpm --filter @renderwren/reference exec playwright install --only-shell chromium
+pnpm generate
+pnpm typecheck
+pnpm test
+pnpm verify:contracts
+pnpm perf
+pnpm verify:storybook
+```
+
+The [contract server](packages/contracts/README.md) validates neutral manifests and serves a fixed run. The [browser checks](apps/reference/tests/verify.ts) compare screenshots and axe results, then build intentional regressions in temporary copies. See `evidence/` for the HTTP responses, timings, and screenshots. Automated scans cannot establish accessibility compliance.
+
+Original RenderWren work uses the [MIT license](LICENSE). Third-party licenses still apply.
 
 ## Project plan
 
