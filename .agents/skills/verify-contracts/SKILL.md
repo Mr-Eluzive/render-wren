@@ -7,7 +7,7 @@ description: Verify RenderWren's neutral manifest, generated SDK, and loopback c
 
 ## Launch and doctor
 
-Use Node from `.node-version`, the root `packageManager`, and curl. From a clean checkout run `pnpm install --frozen-lockfile`. Run `pnpm generate` and `git diff --exit-code -- packages/sdk/generated.ts` to detect SDK drift. Run `pnpm test` to check the fixtures before starting HTTP.
+Use Node from `.node-version`, the root `packageManager`, and curl. From a clean checkout run `pnpm install --frozen-lockfile`. Run `pnpm generate` and `git diff --exit-code -- packages/sdk/generated.ts` to detect SDK drift. Run `pnpm test` to check the fixtures and validate the run response against OpenAPI. The negative control removes `counts` and must fail validation.
 
 ## Drive
 

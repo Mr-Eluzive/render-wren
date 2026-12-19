@@ -10,6 +10,10 @@ import { withVariant } from "./variants.ts"
 declare global {
   interface Window {
     axe: typeof axe
+    __STORYBOOK_ADDONS_CHANNEL__?: {
+      last(event: "storyFinished"): [{ storyId: string, status: string }] | undefined
+      last(event: "playFunctionThrewException"): [Error] | undefined
+    }
   }
 }
 
@@ -52,8 +56,26 @@ async function scan(page: Page) {
 
 const story = (origin: string, id: string) => `${origin}iframe.html?viewMode=story&id=${id}`
 
+async function waitForStory(page: Page, id: string) {
+  const result = await page.waitForFunction(storyId => {
+    const channel = window.__STORYBOOK_ADDONS_CHANNEL__
+    const finished = channel?.last("storyFinished")?.[0]
+    if (finished?.storyId !== storyId) return false
+    return {
+      status: finished.status,
+      error: channel?.last("playFunctionThrewException")?.[0].message,
+    }
+  }, id)
+  const finished = await result.jsonValue()
+  assert.ok(finished)
+  const { status, error } = finished
+  if (error !== undefined) throw new Error(`Play failed for ${id}: ${error}`)
+  assert.equal(status, "success", id)
+}
+
 async function capture(page: Page, url: string, id: string, name: string) {
   await page.goto(url)
+  if (new URL(url).pathname === "/iframe.html") await waitForStory(page, id)
   await page.locator(`[data-case="${id}"]`).waitFor({ state: "attached" })
   if (id === "dialog--open") await page.getByRole("dialog").waitFor()
   await page.evaluate(async () => {
@@ -147,16 +169,25 @@ try {
       const ids = await inventory(base)
       assert.deepEqual(ids, expected)
       await writeFile(`${evidence}/ids.json`, JSON.stringify(ids, null, 2))
+      const snapshots = new Map<string, Buffer>()
       for (const id of ids) {
         const a = await capture(page, `${app}case/${id}`, id, `app-${id}`)
         const b = await capture(page, story(base, id), id, `story-${id}`)
         assert.deepEqual(a.rules, [], `app ${id}`)
         assert.deepEqual(b.rules, [], `story ${id}`)
         assert.ok(a.png.equals(b.png), `app and Storybook pixels differ for ${id}`)
+        snapshots.set(id, b.png)
         console.log(id, "identical PNGs, no axe violations")
       }
+      for (const id of ids) {
+        const repeat = await capture(page, story(base, id), id, `repeat-${id}`)
+        assert.deepEqual(repeat.rules, [], `rerun ${id}`)
+        assert.ok(repeat.png.equals(snapshots.get(id)!), `unstable story ${id}`)
+      }
+      console.log("Unmodified Storybook rerun matches every case")
 
       const before = await capture(page, story(base, control), control, "baseline")
+      let shifted: Buffer | undefined
       for (const patches of [["pixel"], ["label"], ["pixel", "label"], ["inventory"], ["play"]]) {
         await withVariant(patches, build => serve(build, async origin => {
           const current = await inventory(origin)
@@ -166,19 +197,18 @@ try {
           } else {
             assert.deepEqual(current, ids)
             if (patches.includes("play")) {
-              const [failure] = await Promise.all([
-                page.waitForEvent("console", event =>
-                  event.type() === "error" && event.text().startsWith("Error: Seeded play failure")),
-                page.goto(story(origin, "dialog--open")),
-              ])
-              assert.equal(errors.pop(), failure.text().split("\n")[0])
-              assert.equal(await page.getByRole("dialog").count(), 0)
-              console.log("Storybook reported", failure.text().split("\n")[0])
+              const id = "dialog--open"
+              await assert.rejects(capture(page, story(origin, id), id, "play"), /Play failed for dialog--open: Seeded play failure/)
+              assert.equal(errors.pop(), "Error: Seeded play failure")
+              assert.ok(await page.getByRole("dialog").isVisible())
+              console.log("Capture rejected Seeded play failure after the dialog opened")
             } else {
               const after = await capture(page, story(origin, control), control, patches.join("-"))
               assert.equal(!after.png.equals(before.png), patches.includes("pixel"))
               assert.equal(after.left! - before.left!, patches.includes("pixel") ? 1 : 0)
               assert.deepEqual(after.rules, patches.includes("label") ? ["button-name"] : [])
+              if (patches.length === 2) assert.ok(shifted?.equals(after.png), "label changed pixels")
+              else if (patches.includes("pixel")) shifted = after.png
             }
           }
           console.log("Observed expected change:", patches.join(" + "))
