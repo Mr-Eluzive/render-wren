@@ -50,7 +50,7 @@ async function checkCoverage(client: PoolClient) {
   requireCoverage(state.maintained, state.operated);
 }
 
-async function record(client: PoolClient, actor: string, action: string, target: string, project?: string) {
+export async function record(client: PoolClient, actor: string, action: string, target: string, project?: string | null) {
   await client.query("INSERT INTO audit_log (actor_id, action, target, project_id) VALUES ($1, $2, $3, $4)",
     [actor, action, target, project]);
 }
