@@ -1,6 +1,6 @@
 # Execution plan
 
-Deliver a private review URL from a single Storybook command. Prove the same workflow with a second producer and a clean restore before declaring v1 ready. This is a plan. All implementation checks are open.
+Deliver a private review URL from a single Storybook command. Prove the same workflow with a second producer and a clean restore before declaring v1 ready.
 
 Read the [requirements](requirements.md), [Chromatic comparison](chromatic.md) and [architecture and ADRs](architecture.md). PR identifiers below are planned work units.
 
@@ -18,12 +18,13 @@ Use a provisional 4 vCPU, 8 GiB Linux server with SSD and a separate runner on a
 
 ### 01 · Contract and offline skeleton · R1, R7, R11, R12
 
-- [ ] From main. Own root workspace, packages/contracts, packages/sdk, deploy, fixtures/neutral, apps/reference and tests/perf.
-- [ ] Confirm licensing, pin toolchain, generate SDK, define manifest and API examples, build a local contract server and mirror dependencies.
-- [ ] Build the [React reference app and stable stories](chromatic.md#reference-app-and-comparison-protocol). Prove verify-storybook and verify-contracts.
-- [ ] Unit — validate success, duplicate key, failed scan, wrong version and missing case fixtures.
-- [ ] Live — disable egress, start the contract server and retrieve a fixture run through the generated SDK and curl. Compare JSON.
-- [ ] Perf — time schema validation on 1,000 cases in the fixture harness. Fail above 500 ms per manifest.
+- [x] From main. Own root workspace, packages/contracts, packages/sdk, deploy, fixtures/neutral, apps/reference and tests/perf.
+- [x] Confirm licensing, pin toolchain, generate SDK, define manifest and API examples, build a local contract server and mirror dependencies.
+- [x] Build the [React reference app and stable stories](chromatic.md#reference-app-and-comparison-protocol). Prove [verify-storybook](../.agents/skills/verify-storybook/SKILL.md) and [verify-contracts](../.agents/skills/verify-contracts/SKILL.md).
+- [x] Unit — validate success, duplicate key, failed scan, wrong version and missing case fixtures.
+- [x] Live — disable egress, start the contract server and retrieve a fixture run through the generated SDK and curl. Compare JSON.
+- [x] Perf — time schema validation on 1,000 cases in the fixture harness. Fail above 500 ms per manifest.
+- [ ] Maintainer interaction review of the reference app before merge.
 
 ### 02 · Accounts and grants · R2, R3
 

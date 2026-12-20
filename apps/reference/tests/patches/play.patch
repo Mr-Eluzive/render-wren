@@ -1,0 +1,8 @@
+--- a/apps/reference/src/dialog.stories.tsx
++++ b/apps/reference/src/dialog.stories.tsx
+@@ -10,4 +10,5 @@
+     await userEvent.click(canvas.getByRole("button", { name: "Record sighting" }));
+     await canvas.findByRole("dialog", { name: "Record sighting" });
++    throw new Error("Seeded play failure");
+   },
+ } satisfies StoryObj;

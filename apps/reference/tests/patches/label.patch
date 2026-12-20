@@ -1,0 +1,8 @@
+--- a/apps/reference/src/components.tsx
++++ b/apps/reference/src/components.tsx
+@@ -17,5 +17,4 @@
+       <Button
+         className="action icon-only"
+-        aria-label="Save sighting"
+         aria-pressed={saved}
+         onClick={toggle}

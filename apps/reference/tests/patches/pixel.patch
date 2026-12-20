@@ -1,0 +1,9 @@
+--- a/apps/reference/src/cases.css
++++ b/apps/reference/src/cases.css
+@@ -166,5 +166,5 @@
+ .icon-only {
+   width: 46px;
+   padding: 0;
+-  translate: 0 0;
++  translate: 1px 0;
+ }
