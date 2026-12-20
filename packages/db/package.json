@@ -1,0 +1,7 @@
+{
+  "name": "@renderwren/db",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "dependencies": { "pg": "8.23.1" }
+}

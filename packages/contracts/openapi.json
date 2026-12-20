@@ -1,12 +1,232 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "RenderWren fixture API",
-    "version": "1.0.0",
-    "description": "Stateless contract examples. Every valid submission returns the fixture ID. No upload or review state is stored."
+    "title": "RenderWren API",
+    "version": "1.1.0",
+    "description": "The identity API supports sessions, teams and project grants. Use the session CSRF value on cookie-authenticated writes. The separate contract server implements only the two run examples and stores no uploads."
   },
   "security": [{ "bearer": [] }],
   "paths": {
+    "/api/v1/session": {
+      "post": {
+        "operationId": "signIn", "security": [],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Login" } } } },
+        "responses": { "200": { "$ref": "#/components/responses/Session" }, "default": { "$ref": "#/components/responses/AccessError" } }
+      },
+      "get": {
+        "operationId": "currentSession", "security": [{ "session": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/Session" }, "default": { "$ref": "#/components/responses/AccessError" } }
+      },
+      "delete": {
+        "operationId": "signOut", "security": [{ "session": [], "csrf": [] }],
+        "responses": { "204": { "description": "Session revoked" }, "default": { "$ref": "#/components/responses/AccessError" } }
+      }
+    },
+    "/api/v1/invitations": {
+      "post": {
+        "operationId": "inviteUser", "security": [{ "session": [], "csrf": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "required": ["email"], "properties": { "email": { "type": "string" } }
+        } } } },
+        "responses": {
+          "201": { "description": "Single-use secret. Expires in 24 hours.", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["secret"], "properties": { "secret": { "type": "string" } }
+          } } } },
+          "default": { "$ref": "#/components/responses/AccessError" }
+        }
+      }
+    },
+    "/api/v1/invitations/accept": {
+      "post": {
+        "operationId": "acceptInvitation", "security": [],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "required": ["secret", "password"],
+          "properties": { "secret": { "type": "string" }, "password": { "$ref": "#/components/schemas/Password" } }
+        } } } },
+        "responses": { "204": { "description": "Account activated" }, "default": { "$ref": "#/components/responses/AccessError" } }
+      }
+    },
+    "/api/v1/directory": {
+      "get": {
+        "operationId": "readDirectory", "security": [{ "session": [] }],
+        "responses": {
+          "200": { "description": "Assignment targets visible to the caller", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Directory" } } } },
+          "default": { "$ref": "#/components/responses/AccessError" }
+        }
+      }
+    },
+    "/api/v1/users/{u}": {
+      "parameters": [{ "$ref": "#/components/parameters/User" }],
+      "patch": {
+        "operationId": "setActive", "security": [{ "session": [], "csrf": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "required": ["active"], "properties": { "active": { "type": "boolean" } }
+        } } } },
+        "responses": { "204": { "description": "Account updated" }, "default": { "$ref": "#/components/responses/AccessError" } }
+      }
+    },
+    "/api/v1/teams": {
+      "post": {
+        "operationId": "createTeam", "security": [{ "session": [], "csrf": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/Name" },
+        "responses": {
+          "201": { "description": "Team created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Team" } } } },
+          "default": { "$ref": "#/components/responses/AccessError" }
+        }
+      }
+    },
+    "/api/v1/teams/{t}/members/{u}": {
+      "parameters": [
+        { "name": "t", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+        { "$ref": "#/components/parameters/User" }
+      ],
+      "put": {
+        "operationId": "addMember", "security": [{ "session": [], "csrf": [] }],
+        "responses": { "204": { "description": "Membership granted" }, "default": { "$ref": "#/components/responses/AccessError" } }
+      },
+      "delete": {
+        "operationId": "removeMember", "security": [{ "session": [], "csrf": [] }],
+        "responses": { "204": { "description": "Membership removed" }, "default": { "$ref": "#/components/responses/AccessError" } }
+      }
+    },
+    "/api/v1/projects": {
+      "get": {
+        "operationId": "listProjects", "security": [{ "session": [] }, { "bearer": [] }],
+        "responses": {
+          "200": { "description": "Accessible projects only", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["projects"],
+            "properties": { "projects": { "type": "array", "items": { "$ref": "#/components/schemas/Project" } } }
+          } } } },
+          "default": { "$ref": "#/components/responses/AccessError" }
+        }
+      },
+      "post": {
+        "operationId": "createProject", "security": [{ "session": [], "csrf": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "required": ["name", "maintainerId"],
+          "properties": { "name": { "type": "string" }, "maintainerId": { "type": "string", "format": "uuid" } }
+        } } } },
+        "responses": {
+          "201": { "description": "Project created with its first maintainer", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["id"], "properties": { "id": { "type": "string" } }
+          } } } },
+          "default": { "$ref": "#/components/responses/AccessError" }
+        }
+      }
+    },
+    "/api/v1/projects/{p}": {
+      "parameters": [{ "$ref": "#/components/parameters/Project" }],
+      "get": {
+        "operationId": "getProject", "security": [{ "session": [] }, { "bearer": [] }],
+        "responses": {
+          "200": { "description": "Current access and all grant sources", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Project" } } } },
+          "default": { "$ref": "#/components/responses/AccessError" }
+        }
+      }
+    },
+    "/api/v1/projects/{p}/review-access": {
+      "parameters": [{ "$ref": "#/components/parameters/Project" }],
+      "get": {
+        "operationId": "checkReviewer", "security": [{ "session": [] }, { "bearer": [] }],
+        "responses": { "204": { "description": "Reviewer or maintainer" }, "default": { "$ref": "#/components/responses/AccessError" } }
+      }
+    },
+    "/api/v1/projects/{p}/settings": {
+      "parameters": [{ "$ref": "#/components/parameters/Project" }],
+      "get": {
+        "operationId": "projectSettings", "security": [{ "session": [] }],
+        "responses": {
+          "200": { "description": "Maintainer settings", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Settings" } } } },
+          "default": { "$ref": "#/components/responses/AccessError" }
+        }
+      }
+    },
+    "/api/v1/projects/{p}/grants/{kind}/{id}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/Project" },
+        { "in": "path", "name": "kind", "required": true, "schema": { "enum": ["user", "team"] } },
+        { "$ref": "#/components/parameters/Id" }
+      ],
+      "put": {
+        "operationId": "setGrant", "security": [{ "session": [], "csrf": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "required": ["role"], "properties": { "role": { "$ref": "#/components/schemas/Role" } }
+        } } } },
+        "responses": { "204": { "description": "Role assigned" }, "default": { "$ref": "#/components/responses/AccessError" } }
+      },
+      "delete": {
+        "operationId": "revokeGrant", "security": [{ "session": [], "csrf": [] }],
+        "responses": { "204": { "description": "Grant removed" }, "default": { "$ref": "#/components/responses/AccessError" } }
+      }
+    },
+    "/api/v1/audit": {
+      "get": {
+        "operationId": "readAudit", "security": [{ "session": [] }],
+        "responses": {
+          "200": { "description": "Latest instance events", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["audit"], "properties": { "audit": { "$ref": "#/components/schemas/Events" } }
+          } } } },
+          "default": { "$ref": "#/components/responses/AccessError" }
+        }
+      }
+    },
+    "/api/v1/tokens": {
+      "get": {
+        "operationId": "personalTokens", "security": [{ "session": [] }],
+        "responses": {
+          "200": { "description": "Personal access tokens", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["tokens"], "properties": { "tokens": { "$ref": "#/components/schemas/Tokens" } }
+          } } } },
+          "default": { "$ref": "#/components/responses/AccessError" }
+        }
+      },
+      "post": {
+        "operationId": "issuePersonalToken", "security": [{ "session": [], "csrf": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/Name" },
+        "responses": { "201": { "$ref": "#/components/responses/Issued" }, "default": { "$ref": "#/components/responses/AccessError" } }
+      }
+    },
+    "/api/v1/tokens/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/Id" }],
+      "delete": {
+        "operationId": "revokePersonalToken", "security": [{ "session": [], "csrf": [] }],
+        "responses": { "204": { "description": "Personal token revoked" }, "default": { "$ref": "#/components/responses/AccessError" } }
+      }
+    },
+    "/api/v1/projects/{p}/tokens": {
+      "parameters": [{ "$ref": "#/components/parameters/Project" }],
+      "post": {
+        "operationId": "issueProjectToken", "security": [{ "session": [], "csrf": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/Name" },
+        "responses": { "201": { "$ref": "#/components/responses/Issued" }, "default": { "$ref": "#/components/responses/AccessError" } }
+      }
+    },
+    "/api/v1/projects/{p}/tokens/{id}/rotate": {
+      "parameters": [{ "$ref": "#/components/parameters/Project" }, { "$ref": "#/components/parameters/Id" }],
+      "post": {
+        "operationId": "rotateProjectToken", "security": [{ "session": [], "csrf": [] }],
+        "responses": { "201": { "$ref": "#/components/responses/Issued" }, "default": { "$ref": "#/components/responses/AccessError" } }
+      }
+    },
+    "/api/v1/projects/{p}/tokens/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/Project" }, { "$ref": "#/components/parameters/Id" }],
+      "delete": {
+        "operationId": "revokeProjectToken", "security": [{ "session": [], "csrf": [] }],
+        "responses": { "204": { "description": "Project token revoked" }, "default": { "$ref": "#/components/responses/AccessError" } }
+      }
+    },
+    "/api/v1/credential": {
+      "get": {
+        "operationId": "inspectProjectToken",
+        "responses": {
+          "200": { "description": "Identity of the supplied CI token", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["projectId","tokenId"],
+            "properties": { "projectId": { "type": "string" }, "tokenId": { "type": "string" } }
+          } } } },
+          "default": { "$ref": "#/components/responses/AccessError" }
+        }
+      }
+    },
     "/api/v1/projects/{p}/runs": {
       "post": {
         "operationId": "createRun",
@@ -104,8 +324,86 @@
     }
   },
   "components": {
-    "securitySchemes": { "bearer": { "type": "http", "scheme": "bearer" } },
+    "securitySchemes": {
+      "bearer": { "type": "http", "scheme": "bearer" },
+      "session": { "type": "apiKey", "in": "cookie", "name": "__Host-renderwren" },
+      "csrf": { "type": "apiKey", "in": "header", "name": "X-CSRF-Token" }
+    },
+    "parameters": {
+      "Id": { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "Project": { "name": "p", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "User": { "name": "u", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+    },
+    "requestBodies": {
+      "Name": { "required": true, "content": { "application/json": { "schema": {
+        "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } }
+      } } } }
+    },
     "schemas": {
+      "Password": { "type": "string", "minLength": 12, "maxLength": 128, "writeOnly": true },
+      "Login": {
+        "type": "object", "required": ["email","password"],
+        "properties": { "email": { "type": "string" }, "password": { "$ref": "#/components/schemas/Password" } }
+      },
+      "User": {
+        "type": "object", "required": ["id","email","operator","active"],
+        "properties": { "id": { "type": "string" }, "email": { "type": "string" }, "operator": { "type": "boolean" }, "active": { "type": "boolean" } }
+      },
+      "Session": {
+        "type": "object", "required": ["user","csrf"],
+        "properties": { "user": { "$ref": "#/components/schemas/User" }, "csrf": { "type": "string" } }
+      },
+      "Team": {
+        "type": "object", "required": ["id","name","memberIds"],
+        "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "memberIds": { "type": "array", "items": { "type": "string" } } }
+      },
+      "Directory": {
+        "type": "object", "required": ["users","teams"],
+        "properties": {
+          "users": { "type": "array", "items": { "$ref": "#/components/schemas/User" } },
+          "teams": { "type": "array", "items": { "$ref": "#/components/schemas/Team" } }
+        }
+      },
+      "Role": { "enum": ["viewer","reviewer","maintainer"] },
+      "Source": {
+        "type": "object", "required": ["kind","name","role"],
+        "properties": { "kind": { "enum": ["user","team"] }, "name": { "type": "string" }, "role": { "$ref": "#/components/schemas/Role" } }
+      },
+      "Grant": {
+        "allOf": [{ "$ref": "#/components/schemas/Source" }, { "type": "object", "required": ["id"], "properties": { "id": { "type": "string" } } }]
+      },
+      "Project": {
+        "type": "object", "required": ["id","name","role","sources"],
+        "properties": {
+          "id": { "type": "string" }, "name": { "type": "string" }, "role": { "$ref": "#/components/schemas/Role" },
+          "sources": { "type": "array", "items": { "$ref": "#/components/schemas/Source" } }
+        }
+      },
+      "Token": {
+        "type": "object", "required": ["id","name","expiresAt"],
+        "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "expiresAt": { "type": "string", "format": "date-time" } }
+      },
+      "Tokens": { "type": "array", "items": { "$ref": "#/components/schemas/Token" } },
+      "Issued": {
+        "type": "object", "required": ["token","secret"],
+        "properties": { "token": { "$ref": "#/components/schemas/Token" }, "secret": { "type": "string" } }
+      },
+      "Audit": {
+        "type": "object", "required": ["actor","action","target","at"],
+        "properties": { "actor": { "type": "string" }, "action": { "type": "string" }, "target": { "type": "string" }, "at": { "type": "string", "format": "date-time" } }
+      },
+      "Events": { "type": "array", "items": { "$ref": "#/components/schemas/Audit" } },
+      "Settings": {
+        "type": "object", "required": ["grants","tokens","audit"],
+        "properties": {
+          "grants": { "type": "array", "items": { "$ref": "#/components/schemas/Grant" } },
+          "tokens": { "$ref": "#/components/schemas/Tokens" }, "audit": { "$ref": "#/components/schemas/Events" }
+        }
+      },
+      "AccessError": {
+        "type": "object", "required": ["status","title","code","requestId"],
+        "properties": { "status": { "type": "integer" }, "title": { "type": "string" }, "code": { "type": "string" }, "requestId": { "type": "string" } }
+      },
       "ManifestV1": { "$ref": "./manifest.schema.json#/$defs/ManifestV1" },
       "Submission": {
         "type": "object",
@@ -164,6 +462,18 @@
       }
     },
     "responses": {
+      "AccessError": {
+        "description": "401 for expired or invalid credentials. 404 for inaccessible projects. 403 for insufficient role. 409 for conflicting changes including LAST_MAINTAINER.",
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/AccessError" } } }
+      },
+      "Session": {
+        "description": "Current account and CSRF value. Login sets an HttpOnly Secure session cookie.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Session" } } }
+      },
+      "Issued": {
+        "description": "The secret is only available in this response.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Issued" } } }
+      },
       "Problem": {
         "description": "Use code for error handling and requestId for diagnostics.",
         "content": {
