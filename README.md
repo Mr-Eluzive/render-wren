@@ -1,6 +1,6 @@
 # RenderWren
 
-RenderWren is an open-source project for on-premises visual regression and accessibility review. You can manage local accounts and project access, explore the reference app and test the fixture API. Upload storage, comparisons and run review are planned.
+RenderWren is an open-source project for on-premises visual regression and accessibility review. You can manage local accounts and project access, explore the reference app and test the fixture API. The [artifact provider](packages/storage/README.md) can store and recover screenshots on local disk. Uploads through the API, comparisons and run review are planned.
 
 ## Try project access
 
@@ -47,6 +47,7 @@ pnpm test
 pnpm verify:contracts
 bash deploy/postgres.sh pull
 pnpm verify:identity
+pnpm verify:storage
 pnpm perf
 pnpm verify:storybook
 ```
