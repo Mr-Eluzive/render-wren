@@ -24,16 +24,17 @@ Use a provisional 4 vCPU, 8 GiB Linux server with SSD and a separate runner on a
 - [x] Unit — validate success, duplicate key, failed scan, wrong version and missing case fixtures.
 - [x] Live — disable egress, start the contract server and retrieve a fixture run through the generated SDK and curl. Compare JSON.
 - [x] Perf — time schema validation on 1,000 cases in the fixture harness. Fail above 500 ms per manifest.
-- [ ] Maintainer interaction review of the reference app before merge.
+- [x] Maintainer interaction review of the reference app before merge.
 
 ### 02 · Accounts and grants · R2, R3
 
-- [ ] After 01. Own packages/db/identity, packages/domain/access, apps/api/identity and apps/web/access.
-- [ ] Add bootstrap, sessions, teams, assignments, token rotation, audit and project picker.
-- [ ] Create verify-db, verify-api and verify-web against the live identity stack.
-- [ ] Unit — test all direct and inherited role combinations and last-maintainer protection.
-- [ ] Live — perform Ada's R2 scenario in two active browser sessions. Verify revoked API reads and hidden projects.
-- [ ] Perf — load the project picker with 20 clients. Fail above 250 ms p95.
+- [x] After 01. Own packages/db/identity, packages/domain/access, apps/api/identity and apps/web/access.
+- [x] Add bootstrap, sessions, teams, assignments, token rotation, audit and project picker.
+- [x] Create [verify-db](../.agents/skills/verify-db/SKILL.md), [verify-api](../.agents/skills/verify-api/SKILL.md) and [verify-web](../.agents/skills/verify-web/SKILL.md) against the live identity stack.
+- [x] Unit — test all direct and inherited role combinations and last-maintainer protection.
+- [x] Live — perform Ada's R2 scenario in two active browser sessions. Verify revoked API reads and hidden projects.
+- [x] Perf — load the project picker with 20 clients. Fail above 250 ms p95.
+- [ ] Maintainer interaction review of project access before merge.
 
 ### 03 · Artifact provider · R8, R9
 

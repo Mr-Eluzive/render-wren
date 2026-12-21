@@ -13,8 +13,11 @@ RUN curl -fsSL https://registry.npmjs.org/pnpm/-/pnpm-11.25.0.tgz -o /tmp/pnpm.t
 WORKDIR /mirror
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/reference/package.json apps/reference/
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
 COPY packages/contracts/package.json packages/contracts/
+COPY packages/db/package.json packages/db/
 COPY packages/sdk/package.json packages/sdk/
 RUN pnpm install --frozen-lockfile --ignore-scripts \
- && rm -rf node_modules apps/reference/node_modules packages/*/node_modules
+ && rm -rf node_modules apps/*/node_modules packages/*/node_modules
 WORKDIR /work

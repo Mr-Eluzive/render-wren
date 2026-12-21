@@ -1,4 +1,4 @@
-name: Offline contracts and reference app
+name: Offline verification
 on:
   push:
     branches: [main]
@@ -13,11 +13,12 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - run: docker build -f deploy/Dockerfile -t renderwren-mirror:01 .
+      - run: docker build -f deploy/Dockerfile -t renderwren-mirror:02 .
+      - run: bash deploy/postgres.sh pull
       - run: bash deploy/offline.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: phase-01-${{ github.sha }}
+          name: verification-${{ github.sha }}
           path: evidence/offline-*/
           if-no-files-found: error

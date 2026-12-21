@@ -1,5 +1,13 @@
 # Local contract server
 
+The [OpenAPI document](openapi.json) describes two servers. `pnpm contract` runs the stateless run examples below. `pnpm api` runs the [account and project API](../../README.md#try-project-access) with PostgreSQL.
+
+For the same-origin browser app, sign in with `createClient("").POST("/api/v1/session", { body: { email, password } })`. Use `createClient("", { csrf: data.csrf })` for authenticated writes after a successful login. `GET /api/v1/session` restores the session after reload. `DELETE /api/v1/session` signs out that session.
+
+Pass a personal bearer token to `createClient(origin, token)` to read accessible projects and check reviewer access. Each request uses current grants. A project token can only inspect its own identity at `/api/v1/credential` until the run service ships. Use the creation or rotation response to save a token in a secret store. Listings omit secrets.
+
+## Run the fixture server
+
 Run these commands at the workspace root with Node 24 and the workspace dependencies installed.
 
 ```sh
