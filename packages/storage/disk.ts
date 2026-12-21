@@ -39,6 +39,7 @@ async function publish(stage: string, path: string, expected: Evidence, signal?:
   } catch (error) {
     if (!isCode(error, "EEXIST")) throw error;
     await using existing = await openFile(path);
+    signal?.throwIfAborted();
     await verifyExisting(expected, existing.createReadStream({ autoClose: false, signal }));
     signal?.throwIfAborted();
     await existing.sync();

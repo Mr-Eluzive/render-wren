@@ -6,7 +6,7 @@ export function evidence(png: Buffer): Evidence {
   return { sha256: createHash("sha256").update(png).digest("hex"), bytes: png.length, mediaType: "image/png" };
 }
 
-function chunk(type: string, data: Buffer) {
+export function chunk(type: string, data: Buffer) {
   const result = Buffer.alloc(12 + data.length);
   result.writeUInt32BE(data.length);
   result.write(type, 4);

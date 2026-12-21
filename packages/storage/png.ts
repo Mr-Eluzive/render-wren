@@ -9,7 +9,9 @@ const signature = Buffer.from("89504e470d0a1a0a", "hex");
 const channels = new Map([[0, 1], [2, 3], [4, 2], [6, 4]]);
 
 export class PngValidator {
-  private phase: "header" | "before" | "pixels" | "after" | "end" = "header";
+  private phase: "header" | "before" | "pixels" | "end" = "header";
+  private color = 0;
+  private metadata = new Set<string>();
   private pending = Buffer.alloc(0);
   private chunk?: { type: string; remaining: number; crc: number };
   private stride = 0;
@@ -33,7 +35,8 @@ export class PngValidator {
       && data.toString("latin1", 12, 16) === "IHDR" && crc32(data.subarray(12, 29)) === data.readUInt32BE(29));
     const width = data.readUInt32BE(16);
     const height = data.readUInt32BE(20);
-    const count = channels.get(data[25]);
+    this.color = data[25];
+    const count = channels.get(this.color);
     requirePng(width > 0 && height > 0 && width <= 16384 && height <= 16384 && width * height <= 16_777_216);
     requirePng(count !== undefined && data[24] === 8 && data.readUIntBE(26, 3) === 0);
     this.stride = width * count + 1;
@@ -41,19 +44,25 @@ export class PngValidator {
     this.phase = "before";
   }
 
-  private begin(data: Buffer) {
-    const remaining = data.readUInt32BE();
-    const type = data.toString("latin1", 4, 8);
-    if (type === "IDAT") {
-      requirePng(this.phase === "before" || this.phase === "pixels");
-      this.phase = "pixels";
-    } else if (type === "IEND") {
-      requirePng(remaining === 0 && (this.phase === "pixels" || this.phase === "after"));
-    } else {
-      requirePng(/^[a-z][a-zA-Z][A-Z][a-zA-Z]$/.test(type) && !["acTL", "fcTL", "fdAT"].includes(type));
-      if (this.phase === "pixels") this.phase = "after";
+  private optional(type: string, data: Buffer) {
+    requirePng(this.phase === "before" && !this.metadata.has(type));
+    const beforePalette = !this.metadata.has("PLTE");
+    switch (type) {
+      case "PLTE":
+        requirePng((this.color === 2 || this.color === 6) && !this.metadata.has("tRNS")
+          && data.length > 0 && data.length % 3 === 0);
+        break;
+      case "tRNS":
+        requirePng((this.color === 0 && data.length === 2) || (this.color === 2 && data.length === 6));
+        for (let i = 0; i < data.length; i += 2) requirePng(data[i] === 0);
+        break;
+      case "sRGB": requirePng(beforePalette && data.length === 1 && data[0] <= 3); break;
+      case "gAMA": requirePng(beforePalette && data.length === 4 && data.readUInt32BE() > 0); break;
+      case "cHRM": requirePng(beforePalette && data.length === 32); break;
+      case "pHYs": requirePng(data.length === 9 && data[8] <= 1); break;
+      default: throw new StorageError("INVALID_IMAGE");
     }
-    this.chunk = { type, remaining, crc: crc32(data.subarray(4, 8)) };
+    this.metadata.add(type);
   }
 
   async write(input: Buffer<ArrayBuffer>) {
@@ -66,7 +75,16 @@ export class PngValidator {
         data = data.subarray(33);
       } else if (!this.chunk) {
         if (data.length < 8) break;
-        this.begin(data);
+        const remaining = data.readUInt32BE();
+        const type = data.toString("latin1", 4, 8);
+        if (type === "IDAT") this.phase = "pixels";
+        else if (type === "IEND") requirePng(remaining === 0 && this.phase === "pixels");
+        else {
+          requirePng(remaining <= 768);
+          if (data.length < 8 + remaining) break;
+          this.optional(type, data.subarray(8, 8 + remaining));
+        }
+        this.chunk = { type, remaining, crc: crc32(data.subarray(4, 8)) };
         data = data.subarray(8);
       } else if (this.chunk.remaining) {
         const part = data.subarray(0, this.chunk.remaining);

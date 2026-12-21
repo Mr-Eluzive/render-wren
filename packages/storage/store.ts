@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { addAbortListener } from "node:events";
+import { Readable } from "node:stream";
 import type { components } from "../sdk/generated.ts";
 import { PngValidator } from "./png.ts";
 
@@ -75,7 +76,10 @@ export async function* verified(expected: Evidence, body: AsyncIterable<Uint8Arr
     await png.finish();
   } finally {
     png.close();
-    if (!done) void iterator.return?.().catch(() => {});
+    if (!done) {
+      if (body instanceof Readable) body.destroy();
+      void iterator.return?.().catch(() => {});
+    }
   }
 }
 
