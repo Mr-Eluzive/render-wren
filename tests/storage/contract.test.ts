@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { buffer } from "node:stream/consumers";
-import { describe, test } from "node:test";
-import { memoryStore } from "../../packages/storage/memory.ts";
-import type { ArtifactStore } from "../../packages/storage/store.ts";
+import { describe, test, type TestContext } from "node:test";
+import { type ArtifactStore, diskStore, memoryStore } from "../../packages/storage/index.ts";
 import { evidence, png } from "./fixtures.ts";
 
 const project = "4712f1e2-0011-4aae-a100-018f47bc917f";
@@ -14,10 +16,10 @@ const missing = { code: "NOT_FOUND" };
 
 async function* body(bytes = image) { yield bytes; }
 
-function contract(name: string, create: () => ArtifactStore) {
+function contract(name: string, create: (t: TestContext) => ArtifactStore) {
   describe(name, () => {
-    test("isolates projects, copies bytes and tolerates repeated removal", async () => {
-      const store = create();
+    test("isolates projects, copies bytes and tolerates repeated removal", async t => {
+      const store = create(t);
       const other = randomUUID();
       await assert.rejects(buffer(store.open(project, digest)), missing);
       const source = Buffer.from(image);
@@ -33,8 +35,8 @@ function contract(name: string, create: () => ArtifactStore) {
       assert.deepEqual(await buffer(store.open(other, digest)), image);
     });
 
-    test("rejects traversal on write, read and removal", async () => {
-      const store = create();
+    test("rejects traversal on write, read and removal", async t => {
+      const store = create(t);
       for (const [id, key] of [[`../${project}`, digest], [project, `../${digest}`],
         [project.toUpperCase(), digest], [project, digest + "\0"]]) {
         const invalid = { code: "INVALID_KEY" };
@@ -44,8 +46,8 @@ function contract(name: string, create: () => ArtifactStore) {
       }
     });
 
-    test("checks declared bytes and digest before publication", async () => {
-      const store = create();
+    test("checks declared bytes and digest before publication", async t => {
+      const store = create(t);
       for (const bytes of [0, NaN, 33_554_433]) {
         await assert.rejects(store.putVerified(project, { ...expected, bytes }, body()), { code: "INVALID_EVIDENCE" });
       }
@@ -58,8 +60,8 @@ function contract(name: string, create: () => ArtifactStore) {
       await assert.rejects(buffer(store.open(project, digest)), missing);
     });
 
-    test("rejects malformed or oversized PNGs even with matching digests", async () => {
-      const store = create();
+    test("rejects malformed or oversized PNGs even with matching digests", async t => {
+      const store = create(t);
       const badCrc = Buffer.from(image);
       badCrc[image.length - 1] ^= 1;
       for (const bytes of [Buffer.from("not PNG"), badCrc, image.subarray(0, -1), Buffer.concat([image, image]),
@@ -71,8 +73,8 @@ function contract(name: string, create: () => ArtifactStore) {
       }
     });
 
-    test("cancels a stalled stream without making a partial object visible", { timeout: 5000 }, async () => {
-      const store = create();
+    test("cancels a stalled stream without making a partial object visible", { timeout: 5000 }, async t => {
+      const store = create(t);
       const controller = new AbortController();
       const started = Promise.withResolvers<void>();
       const resume = Promise.withResolvers<void>();
@@ -96,8 +98,8 @@ function contract(name: string, create: () => ArtifactStore) {
       assert.deepEqual(await buffer(store.open(project, digest)), image);
     });
 
-    test("validates every retry, including concurrent and one-byte writes", async () => {
-      const store = create();
+    test("validates every retry, including concurrent and one-byte writes", async t => {
+      const store = create(t);
       async function* split() {
         for (const byte of image) yield Uint8Array.of(byte);
       }
@@ -110,3 +112,9 @@ function contract(name: string, create: () => ArtifactStore) {
 }
 
 contract("memory", memoryStore);
+
+contract("disk", t => {
+  const root = mkdtempSync(join(tmpdir(), "wren-contract-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  return diskStore(root);
+});
