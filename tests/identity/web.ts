@@ -60,6 +60,42 @@ async function signIn(page: Page, url: string, account: components["schemas"]["L
   await heading(page, "My projects").waitFor()
 }
 
+async function navigateWorkspace(page: Page) {
+  const header = await page.getByRole("banner").elementHandle()
+  assert.ok(header)
+  const search = page.getByLabel("Search projects")
+  await search.fill("Buttons")
+  const refreshed = page.waitForResponse("**/api/v1/projects")
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+  await refreshed
+  assert.equal(await search.inputValue(), "Buttons")
+  const gate = Promise.withResolvers<void>()
+  const directory = "**/api/v1/directory"
+  await page.route(directory, async route => {
+    await gate.promise
+    await route.continue()
+  }, { times: 1 })
+  try {
+    const requested = page.waitForRequest(directory)
+    await link(page, "Administration").click()
+    await requested
+    assert.ok(await heading(page, "My projects").isVisible(), "The previous view should stay visible during navigation")
+    assert.ok(await header.isVisible(), "Navigation should keep the masthead mounted")
+  } finally {
+    gate.resolve()
+  }
+  await heading(page, "Accounts").waitFor()
+  await link(page, "Teams").click()
+  await heading(page, "Teams").waitFor()
+  await page.goBack()
+  await heading(page, "Accounts").waitFor()
+  await page.goForward()
+  await heading(page, "Teams").waitFor()
+  assert.ok(await header.evaluate(node => node === document.querySelector("header")))
+  assert.ok(await heading(page, "Administration").evaluate(node => node === document.activeElement))
+  console.log("Slow navigation, Back and Forward preserved the document and masthead")
+}
+
 async function maintainProject(page: Page) {
   const button = (name: string) => page.getByRole("button", { name, exact: true })
   await link(page, "Projects").click()
@@ -147,8 +183,7 @@ export async function verifyBrowser(origin: string, operator: components["schema
       const admin = await browser.newPage()
       admin.setDefaultTimeout(10_000)
       await signIn(admin, url, operator)
-      await link(admin, "Administration").click()
-      await link(admin, "Teams").click()
+      await navigateWorkspace(admin)
       const remove = admin.getByRole("button", { name: `Remove ${ada.email} from Design` })
       await remove.waitFor()
       await capture(admin, "team")
@@ -165,10 +200,12 @@ export async function verifyBrowser(origin: string, operator: components["schema
         const detail = `${url}api/v1/projects/${cards}`
         assert.equal((await page.request.get(detail)).status(), 404)
         const response = page.waitForResponse(detail)
-        await page.reload()
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")))
         assert.equal((await response).status(), 404)
         await heading(page, "Project unavailable").waitFor()
         assert.doesNotMatch(await page.locator("body").innerText(), /Cards/)
+        await page.reload()
+        await heading(page, "Project unavailable").waitFor()
         await capture(page, `revoked-${page.viewportSize()!.width}`)
         await page.goto(url)
         await link(page, "Buttons").waitFor()

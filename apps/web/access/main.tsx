@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createAgent } from "@ui-sdk/react/agent";
 import { Button } from "@ui-sdk/react/button";
@@ -11,40 +11,42 @@ import { Feedback } from "./notices";
 import { ProjectDetail, Projects } from "./projects";
 import { Settings } from "./settings";
 import { Account } from "./tokens";
-import { Link, navigate, type Notice, useWorkspace, Workspace } from "./workspace";
+import { Link, type Notice, Workspace } from "./workspace";
 import "./style.css";
 
 Object.assign(window, { agent: createAgent() });
 
-function Masthead() {
-  const { api, user, refresh } = useWorkspace();
+type Ready = Extract<Screen, { kind: "ready" }>;
+
+function Masthead({ screen, signOut, reload }: { screen: Ready; signOut: () => void; reload: () => void }) {
+  const { api, user, path } = screen;
   const [error, setError] = useState("");
   return (
     <header>
       <div className="masthead">
         <Link href="/"><Brand /></Link>
         <nav aria-label="Main">
-          <Link href="/" active={location.pathname === "/" || location.pathname.startsWith("/projects/")}>
+          <Link href="/" active={path === "/" || path.startsWith("/projects/")}>
             <FolderClosed />My projects
           </Link>
           {user.operator && (
-            <Link href="/admin" active={location.pathname.startsWith("/admin")}>
+            <Link href="/admin" active={path.startsWith("/admin")}>
               <Settings2 />Administration
             </Link>
           )}
         </nav>
-        <Link href="/account" className="account" label="Account">
+        <Link href="/account" className="account" label="Account" active={path === "/account"}>
           <CircleUserRound /><span title={user.email}>Account</span>
         </Link>
         <Button className="logout" aria-label="Sign out" onClick={async () => {
           try {
             await request(api.DELETE("/api/v1/session"));
-            navigate("/", true);
+            signOut();
           } catch (error) {
-            if (error instanceof RequestError && error.status === 401) navigate("/", true);
+            if (error instanceof RequestError && error.status === 401) signOut();
             else {
               setError(message(error));
-              refresh();
+              reload();
             }
           }
         }}>
@@ -77,36 +79,48 @@ function Content({ page }: { page: Page }) {
   }
 }
 
-function SignedIn({ screen, reload }: { screen: Extract<Screen, { kind: "ready" }>; reload: () => void }) {
+function RouteContent({ screen, reload }: { screen: Ready; reload: () => void }) {
   const [notice, setNotice] = useState<Notice>();
   const { user, api, page } = screen;
   return (
     <Workspace value={{ user, api, refresh: (notice) => { setNotice(notice); reload(); } }}>
-      <Masthead />
-      <main className="workspace">
-        {notice && <Feedback notice={notice} clear={() => setNotice(undefined)} />}
-        <Content page={page} />
-      </main>
+      {notice && <Feedback notice={notice} clear={() => setNotice(undefined)} />}
+      <Content page={page} />
     </Workspace>
   );
 }
 
 function App() {
   const [screen, setScreen] = useState<Screen>();
+  const [navigating, setNavigating] = useState(false);
   const sequence = useRef(0);
   const reload = useCallback(async () => {
     const current = ++sequence.current;
     const next = await load(location.pathname);
-    if (sequence.current === current) setScreen(next);
+    if (sequence.current === current) {
+      setScreen(next);
+      setNavigating(false);
+    }
   }, []);
+
+  function signOut() {
+    ++sequence.current;
+    history.replaceState(null, "", "/");
+    setNavigating(false);
+    setScreen({ kind: "guest" });
+  }
 
   useEffect(() => {
     const visit = () => {
-      setScreen(undefined);
-      window.scrollTo(0, 0);
+      setNavigating(true);
       void reload();
     };
-    const restore = (event: PageTransitionEvent) => { if (event.persisted) visit(); };
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setScreen(undefined);
+        void reload();
+      }
+    };
     void reload();
     window.addEventListener("popstate", visit);
     window.addEventListener("pageshow", restore);
@@ -119,14 +133,16 @@ function App() {
   }, [reload]);
 
   const kind = screen?.kind === "ready" ? screen.page.kind : screen?.kind;
-  useEffect(() => {
+  const path = screen?.kind === "ready" ? screen.path : location.pathname;
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
     const heading = document.querySelector("h1");
     document.title = heading ? `${heading.textContent} | RenderWren` : "RenderWren";
     if (heading && kind !== "guest") {
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
     }
-  }, [kind]);
+  }, [kind, path]);
 
   if (!screen) return <main className="loading" role="status">Loading…</main>;
   if (screen.kind === "error") return (
@@ -137,7 +153,14 @@ function App() {
     </main>
   );
   if (screen.kind === "guest") return <SignIn refresh={reload} />;
-  return <SignedIn key={`${screen.user.id}:${location.pathname}:${kind}`} screen={screen} reload={reload} />;
+  return (
+    <>
+      <Masthead key={screen.user.id} screen={screen} reload={reload} signOut={signOut} />
+      <main className="workspace" aria-busy={navigating || undefined}>
+        <RouteContent key={`${screen.user.id}:${screen.path}:${kind}`} screen={screen} reload={reload} />
+      </main>
+    </>
+  );
 }
 
 createRoot(document.getElementById("root")!).render(<App />);

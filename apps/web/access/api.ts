@@ -82,10 +82,10 @@ export async function load(path: string) {
     const api = createClient("", { csrf });
     try {
       const page = await loadPage(api, path, user);
-      return { kind: "ready", user, api, page } as const;
+      return { kind: "ready", path, user, api, page } as const;
     } catch (error) {
       if (error instanceof RequestError && [404, 403].includes(error.status)) {
-        return { kind: "ready", user, api, page: { kind: "unavailable", status: error.status } } as const;
+        return { kind: "ready", path, user, api, page: { kind: "unavailable", status: error.status } } as const;
       }
       throw error;
     }
