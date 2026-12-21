@@ -10,5 +10,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["packages/**/*.ts", "tests/**/*.ts", "fixtures/**/*.ts"]
+  "include": ["apps/api/**/*.ts", "packages/**/*.ts", "tests/**/*.ts", "fixtures/**/*.ts"]
 }

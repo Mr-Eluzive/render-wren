@@ -10,14 +10,24 @@
     "storybook": "pnpm --filter @renderwren/reference storybook",
     "generate": "pnpm --filter @renderwren/sdk generate",
     "contract": "node packages/contracts/server.ts",
-    "typecheck": "tsc --noEmit && pnpm --filter @renderwren/reference typecheck",
-    "test": "node --test packages/contracts/*.test.ts",
+    "bootstrap": "node apps/api/identity/bootstrap.ts",
+    "api": "node apps/api/identity/server.ts",
+    "web": "pnpm --filter @renderwren/web dev",
+    "typecheck": "tsc --noEmit && pnpm --filter @renderwren/reference typecheck && pnpm --filter @renderwren/web typecheck",
+    "test": "node --test packages/contracts/*.test.ts packages/domain/access/*.test.ts",
     "verify:contracts": "node tests/contracts/live.ts",
+    "verify:identity": "bash deploy/postgres.sh verify",
+    "demo": "bash deploy/postgres.sh demo",
     "verify:storybook": "pnpm --filter @renderwren/reference verify",
     "perf": "node tests/perf/manifest.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "axe-core": "4.14.1",
+    "pg": "8.23.1",
+    "playwright": "1.66.0",
+    "vite": "8.4.4",
     "typescript": "5.9.3"
   },
   "dependencies": {

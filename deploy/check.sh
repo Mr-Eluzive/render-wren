@@ -12,4 +12,7 @@ pnpm typecheck
 pnpm test
 pnpm verify:contracts
 pnpm perf
+pnpm --filter @renderwren/web build
+node --test packages/db/identity/db.test.ts
+node tests/identity/live.ts
 pnpm verify:storybook

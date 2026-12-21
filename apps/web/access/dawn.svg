@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 540" fill="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#eadfbf"/>
+      <stop offset=".58" stop-color="#fff1d2"/>
+    </linearGradient>
+    <path id="pine" d="M0 0-5 24-2 23-10 38-5 36-15 54-7 51-18 68-10 66-22 85-3 80-2 100 2 100 3 80 22 85 10 66 18 68 7 51 15 54 5 36 10 38 2 23 5 24Z"/>
+    <g id="stand">
+      <use href="#pine" transform="translate(0 11) scale(.43)"/>
+      <use href="#pine" transform="translate(14 16) scale(.36)"/>
+      <use href="#pine" transform="translate(24) scale(.5)"/>
+      <use href="#pine" transform="translate(38 18) scale(.32)"/>
+      <use href="#pine" transform="translate(48 12) scale(.47)"/>
+      <use href="#pine" transform="translate(61 6) scale(.54)"/>
+    </g>
+    <path id="leaf" d="M0 0Q-28-4-32-37-4-28 0 0Z"/>
+    <filter id="paper">
+      <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/>
+    </filter>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H430V540H0Z"/>
+  <circle cx="130" cy="145" r="67" fill="#df693f"/>
+  <path fill="#fff1d2" d="M0 157H95q17 0 37 6H0ZM247 118q9-6 55-6h128v6ZM215 131q8-5 60-4l47 4ZM0 184h217q14 0 32 4H0Z"/>
+  <path fill="#dbb08a" d="M0 240 30 214 50 217 117 181 188 214 233 207 275 189 343 216 430 169V540H0Z"/>
+  <path fill="#bdad89" d="M0 193 74 221 123 217 216 250 251 246 361 195 430 224V540H0Z"/>
+  <path fill="#91a18c" d="M0 210Q53 217 95 241T249 279Q345 229 430 238V540H0Z"/>
+  <path fill="#698779" d="M0 227Q44 226 119 269T261 319L430 266V540H0Z"/>
+  <g fill="#486e61">
+    <use href="#stand" transform="translate(217 323) rotate(-17) scale(.7)"/>
+    <use href="#stand" transform="translate(266 308) rotate(-17) scale(.8)"/>
+    <use href="#stand" transform="translate(325 290) rotate(-9) scale(.9)"/>
+    <use href="#stand" transform="translate(388 278) scale(1.1)"/>
+    <path d="M0 343Q147 377 251 342T430 301V540H0Z"/>
+  </g>
+  <g fill="#31594e">
+    <use href="#stand" transform="translate(-10 264) scale(1.6)"/>
+    <use href="#stand" transform="translate(90 305) scale(1.1)"/>
+    <use href="#stand" transform="translate(163 348) scale(.93)"/>
+    <use href="#stand" transform="translate(218 364) scale(.86)"/>
+    <path d="M0 317Q77 326 207 383T430 403V540H0Z"/>
+  </g>
+  <g fill="#1e423a">
+    <use href="#pine" transform="translate(28 290) scale(2.6)"/>
+    <use href="#pine" transform="translate(102 361) scale(2)"/>
+    <use href="#pine" transform="translate(159 410) scale(1.3)"/>
+    <use href="#pine" transform="translate(390 323) scale(2.5)"/>
+    <use href="#pine" transform="translate(318 401) scale(1.25)"/>
+    <path d="M0 428Q140 473 212 468T430 404V540H0Z"/>
+  </g>
+  <g fill="#192e29">
+    <path d="M430 317Q333 268 200 286L141 275 199 290Q296 285 355 304L316 344 354 318 380 312 430 342ZM415 316Q401 257 422 212L419 276 430 296V329Z"/>
+    <use href="#leaf" transform="translate(398 309) rotate(-19) scale(1.15)"/>
+    <use href="#leaf" transform="translate(412 261) rotate(4) scale(1.28)"/>
+    <use href="#leaf" transform="translate(362 311) rotate(-90)"/>
+    <use href="#leaf" transform="translate(321 341) rotate(-92) scale(1.1)"/>
+    <use href="#leaf" transform="translate(335 331) rotate(-32) scale(.76)"/>
+    <use href="#leaf" transform="translate(190 287) rotate(-14) scale(.86)"/>
+    <use href="#leaf" transform="translate(200 288) rotate(-74) scale(.7)"/>
+    <use href="#leaf" transform="translate(153 279) rotate(-43) scale(.78)"/>
+    <path d="M216 218 237 214C248 191 274 198 284 218l15 15 25-46q5-2 5 4l-11 53-17 6Q289 271 261 265 231 259 237 224Z"/>
+    <path fill="#d55c33" d="M252 227q23-15 53 21-36 13-53-21"/>
+    <path fill="#f7f5ee" d="M237 214q19-15 38 4-15-6-38-4"/>
+    <circle cx="252" cy="219" r="3" fill="#f7f5ee"/>
+    <path d="m263 262-10 24m29-25-10 24" stroke="#192e29" stroke-width="4"/>
+    <path d="M430 418Q289 461 118 540H430Z"/>
+  </g>
+  <g fill="#db6036">
+    <circle cx="147" cy="267" r="5"/>
+    <circle cx="155" cy="259" r="5"/>
+    <circle cx="159" cy="271" r="5"/>
+    <circle cx="387" cy="249" r="6"/>
+    <circle cx="396" cy="260" r="6"/>
+    <circle cx="382" cy="263" r="6"/>
+  </g>
+  <path filter="url(#paper)" opacity=".11" d="M0 0H430V540H0Z"/>
+</svg>
