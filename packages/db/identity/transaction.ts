@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { Pool, PoolClient } from "pg";
+import { AccessError } from "../../domain/access/index.ts";
 
 type Work<T> = (client: PoolClient) => Promise<T>;
 
@@ -30,6 +31,19 @@ export function snapshot<T>(pool: Pool, work: Work<T>) {
 
 export function mutate<T>(pool: Pool, work: Work<T>) {
   return transaction(pool, true, work);
+}
+
+export type SessionWriter = { userId: string; sessionHash: string };
+
+export function writeAs<T>(pool: Pool, writer: SessionWriter, work: (client: PoolClient, actor: string) => Promise<T>) {
+  return mutate(pool, async client => {
+    const active = await client.query(`
+      SELECT 1 FROM sessions s JOIN users u ON u.id = s.user_id
+      WHERE s.user_id = $1 AND s.secret_hash = $2 AND s.expires_at > clock_timestamp() AND u.active`,
+      [writer.userId, writer.sessionHash]);
+    if (!active.rowCount) throw new AccessError(401, "UNAUTHORIZED");
+    return work(client, writer.userId);
+  });
 }
 
 export async function migrate(pool: Pool) {

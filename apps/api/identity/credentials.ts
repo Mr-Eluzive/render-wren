@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import { AccessError, mutate, record, requireMaintainer } from "../../../packages/db/identity/index.ts";
+import { AccessError, record, requireMaintainer, writeAs, type SessionWriter } from "../../../packages/db/identity/index.ts";
 import { digest, newSecret } from "./secrets.ts";
 
 type Token = { id: string; name: string; expiresAt: Date };
@@ -42,16 +42,11 @@ export async function personalTokens(pool: Pool, actor: string) {
   return { tokens: rows };
 }
 
-export async function changeToken(pool: Pool, actor: string, change: Change) {
+export async function changeToken(pool: Pool, writer: SessionWriter, change: Change) {
   const { project } = change;
-  const owner = project === null ? actor : null;
-  return mutate(pool, async client => {
-    if (project === null) {
-      const active = await client.query("SELECT 1 FROM users WHERE id = $1 AND active", [actor]);
-      if (!active.rowCount) throw new AccessError(401, "UNAUTHORIZED");
-    } else {
-      await requireMaintainer(client, actor, project);
-    }
+  return writeAs(pool, writer, async (client, actor) => {
+    const owner = project === null ? actor : null;
+    if (project !== null) await requireMaintainer(client, actor, project);
 
     let name: string;
     if (change.kind === "create") {
@@ -65,7 +60,7 @@ export async function changeToken(pool: Pool, actor: string, change: Change) {
       if (!previous) throw new AccessError(404, "NOT_FOUND");
       name = previous.name;
       if (change.kind === "revoke") {
-        await record(client, actor, "token.revoked", name, project);
+        await record(client, actor, "token.revoked", `${name} (token ${change.id})`, project);
         return;
       }
     }
@@ -76,7 +71,8 @@ export async function changeToken(pool: Pool, actor: string, change: Change) {
        RETURNING id, name, expires_at AS "expiresAt"`,
       [owner, project, name, digest(secret)],
     );
-    await record(client, actor, change.kind === "rotate" ? "token.rotated" : "token.created", name, project);
+    const ids = change.kind === "rotate" ? `${change.id} → ${token.id}` : token.id;
+    await record(client, actor, change.kind === "rotate" ? "token.rotated" : "token.created", `${name} (token ${ids})`, project);
     return { token, secret };
   });
 }

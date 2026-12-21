@@ -39,6 +39,13 @@ test("identity on disposable PostgreSQL", async t => {
       [email, operator]);
     return rows[0].id;
   }
+  async function session(userId: string) {
+    const { rows } = await sql.query<{ sessionHash: string }>(`
+      INSERT INTO sessions(user_id, secret_hash, csrf, expires_at)
+      VALUES ($1, gen_random_uuid()::text, 'unused', now() + interval '1 hour')
+      RETURNING secret_hash AS "sessionHash"`, [userId]);
+    return { userId, sessionHash: rows[0].sessionHash };
+  }
   async function effective(id: string) {
     const { rows } = await sql.query(`
       SELECT p.name, max(grants.role) AS role FROM (
@@ -55,9 +62,12 @@ test("identity on disposable PostgreSQL", async t => {
   const operator = await user("ops@example.org", true);
   const maintainer = await user("owner@example.org");
   const ada = await user("ada@example.org");
-  const { id: buttons } = await db.createProject(operator, "Buttons", maintainer);
-  const { id: cards } = await db.createProject(operator, "Cards", maintainer);
-  const { id: design } = await db.createTeam(operator, "Design");
+  const ops = await session(operator);
+  const owner = await session(maintainer);
+  const member = await session(ada);
+  const { id: buttons } = await db.createProject(ops, "Buttons", maintainer);
+  const { id: cards } = await db.createProject(ops, "Cards", maintainer);
+  const { id: design } = await db.createTeam(ops, "Design");
 
   await t.test("repeat migration preserves seeded data and constraints", async () => {
     await Promise.all([migrate(pool), migrate(pool)]);
@@ -91,26 +101,26 @@ test("identity on disposable PostgreSQL", async t => {
   await t.test("instance operators have no implied project access", async () => {
     assert.deepEqual(await db.listProjects(operator), []);
     await assert.rejects(db.settings(operator, buttons), hidden);
-    await assert.rejects(db.setGrant(operator, buttons, "user", operator, "maintainer"), hidden);
-    await assert.rejects(db.createTeam(maintainer, "Denied"), forbidden);
+    await assert.rejects(db.setGrant(ops, buttons, "user", operator, "maintainer"), hidden);
+    await assert.rejects(db.createTeam(owner, "Denied"), forbidden);
     await assert.rejects(db.audit(maintainer), forbidden);
-    await assert.rejects(db.setMember(maintainer, design, ada, true), forbidden);
-    await assert.rejects(db.setActive(maintainer, operator, false), forbidden);
-    await assert.rejects(db.setActive(operator, operator, false), { status: 409, code: "LAST_OPERATOR" });
+    await assert.rejects(db.setMember(owner, design, ada, true), forbidden);
+    await assert.rejects(db.setActive(owner, operator, false), forbidden);
+    await assert.rejects(db.setActive(ops, operator, false), { status: 409, code: "LAST_OPERATOR" });
   });
 
   await t.test("direct and inherited roles change with live team membership", async () => {
-    await db.setGrant(maintainer, buttons, "user", ada, "viewer");
-    await db.setGrant(maintainer, buttons, "team", design, "reviewer");
-    await db.setGrant(maintainer, cards, "team", design, "reviewer");
+    await db.setGrant(owner, buttons, "user", ada, "viewer");
+    await db.setGrant(owner, buttons, "team", design, "reviewer");
+    await db.setGrant(owner, cards, "team", design, "reviewer");
     const direct = { kind: "user", name: "ada@example.org", role: "viewer" };
     const inherited = { kind: "team", name: "Design", role: "reviewer" };
     const original = [{ name: "Buttons", id: buttons, role: "viewer", sources: [direct] }];
     assert.deepEqual(await db.listProjects(ada), original);
     await assert.rejects(db.getProject(ada, cards), hidden);
     await assert.rejects(db.getProject(ada, buttons, "reviewer"), forbidden);
-    await db.setMember(operator, design, ada, true);
-    await db.setMember(operator, design, ada, true);
+    await db.setMember(ops, design, ada, true);
+    await db.setMember(ops, design, ada, true);
     assert.deepEqual((await db.directory(operator)).teams[0].memberIds, [ada]);
     assert.deepEqual((await db.directory(maintainer)).teams[0].memberIds, []);
     await assert.rejects(db.directory(ada), forbidden);
@@ -123,15 +133,15 @@ test("identity on disposable PostgreSQL", async t => {
     ]);
     assert.equal((await db.getProject(ada, buttons, "reviewer")).role, "reviewer");
     await assert.rejects(db.settings(ada, buttons), forbidden);
-    await assert.rejects(db.setGrant(ada, buttons, "user", ada, "maintainer"), forbidden);
-    const { id: second } = await db.createTeam(operator, "Second");
-    await db.setGrant(maintainer, buttons, "team", second, "maintainer");
-    await db.setMember(operator, second, ada, true);
+    await assert.rejects(db.setGrant(member, buttons, "user", ada, "maintainer"), forbidden);
+    const { id: second } = await db.createTeam(ops, "Second");
+    await db.setGrant(owner, buttons, "team", second, "maintainer");
+    await db.setMember(ops, second, ada, true);
     assert.equal((await db.getProject(ada, buttons)).role, "maintainer");
     assert.equal((await db.settings(ada, buttons)).grants.length, 4);
-    await db.setMember(operator, second, ada, false);
+    await db.setMember(ops, second, ada, false);
     assert.equal((await db.getProject(ada, buttons)).role, "reviewer");
-    await db.setMember(operator, design, ada, false);
+    await db.setMember(ops, design, ada, false);
     assert.deepEqual(await db.listProjects(ada), original);
     assert.deepEqual(await effective(ada), [{ name: "Buttons", role: "viewer" }]);
     await assert.rejects(db.getProject(ada, cards), hidden);
@@ -140,27 +150,27 @@ test("identity on disposable PostgreSQL", async t => {
 
   await t.test("last active maintainer survives grant changes, team removal and disabling", async () => {
     const before = await db.settings(maintainer, buttons);
-    await assert.rejects(db.setGrant(maintainer, buttons, "user", maintainer, null), last);
-    await assert.rejects(db.setGrant(maintainer, buttons, "user", maintainer, "viewer"), last);
-    await assert.rejects(db.setActive(operator, maintainer, false), last);
+    await assert.rejects(db.setGrant(owner, buttons, "user", maintainer, null), last);
+    await assert.rejects(db.setGrant(owner, buttons, "user", maintainer, "viewer"), last);
+    await assert.rejects(db.setActive(ops, maintainer, false), last);
     assert.deepEqual(await db.settings(maintainer, buttons), before);
-    await db.setMember(operator, design, ada, true);
-    await db.setGrant(maintainer, cards, "team", design, "maintainer");
-    await db.setGrant(maintainer, cards, "user", maintainer, null);
-    await assert.rejects(db.setMember(operator, design, ada, false), last);
-    await assert.rejects(db.setGrant(ada, cards, "team", design, "reviewer"), last);
-    await assert.rejects(db.setActive(operator, ada, false), last);
+    await db.setMember(ops, design, ada, true);
+    await db.setGrant(owner, cards, "team", design, "maintainer");
+    await db.setGrant(owner, cards, "user", maintainer, null);
+    await assert.rejects(db.setMember(ops, design, ada, false), last);
+    await assert.rejects(db.setGrant(member, cards, "team", design, "reviewer"), last);
+    await assert.rejects(db.setActive(ops, ada, false), last);
     assert.deepEqual(await effective(ada), [
       { name: "Buttons", role: "reviewer" }, { name: "Cards", role: "maintainer" },
     ]);
   });
 
   await t.test("concurrent direct removals leave one live maintainer", async () => {
-    const { id } = await db.createProject(operator, "Race", maintainer);
-    await db.setGrant(maintainer, id, "user", ada, "maintainer");
+    const { id } = await db.createProject(ops, "Race", maintainer);
+    await db.setGrant(owner, id, "user", ada, "maintainer");
     await onlyOneSucceeds(
-      db.setGrant(maintainer, id, "user", maintainer, null),
-      db.setGrant(ada, id, "user", ada, null),
+      db.setGrant(owner, id, "user", maintainer, null),
+      db.setGrant(member, id, "user", ada, null),
     );
     assert.equal((await sql.query("SELECT FROM user_grants WHERE project_id = $1 AND role = 'maintainer'", [id])).rowCount, 1);
     assert.equal((await sql.query("SELECT FROM audit_log WHERE project_id = $1 AND action = 'grant.removed'", [id])).rowCount, 1);
@@ -169,44 +179,43 @@ test("identity on disposable PostgreSQL", async t => {
   await t.test("concurrent team removal and account disablement cannot orphan a project", async () => {
     const first = await user("first@example.org");
     const second = await user("second@example.org");
-    const { id: team } = await db.createTeam(operator, "Backup");
-    const { id } = await db.createProject(operator, "Mixed", first);
-    await db.setMember(operator, team, second, true);
-    await db.setGrant(first, id, "team", team, "maintainer");
-    await onlyOneSucceeds(db.setMember(operator, team, second, false), db.setActive(operator, first, false));
+    const { id: team } = await db.createTeam(ops, "Backup");
+    const { id } = await db.createProject(ops, "Mixed", first);
+    await db.setMember(ops, team, second, true);
+    await db.setGrant(await session(first), id, "team", team, "maintainer");
+    await onlyOneSucceeds(db.setMember(ops, team, second, false), db.setActive(ops, first, false));
     assert.deepEqual([...(await effective(first)), ...(await effective(second))], [{ name: "Mixed", role: "maintainer" }]);
   });
 
   await t.test("disabling a user removes only their sessions and personal credentials", async () => {
     const id = await user("disabled@example.org");
-    await db.setGrant(maintainer, buttons, "user", id, "maintainer");
-    await sql.query(`
-      INSERT INTO sessions (user_id, secret_hash, csrf, expires_at)
-      VALUES ($1, 'unused', 'unused', now() + interval '1 hour')`, [id]);
+    await db.setGrant(owner, buttons, "user", id, "maintainer");
+    const stale = await session(id);
     await sql.query(`
       INSERT INTO credentials (user_id, project_id, name, secret_hash, expires_at)
       VALUES ($1, NULL, 'personal', 'unused1', now() + interval '1 hour'),
              (NULL, $2, 'project', 'unused2', now() + interval '1 hour'),
              (NULL, $3, 'other', 'unused3', now() + interval '1 hour')`, [id, buttons, cards]);
-    await db.setActive(operator, id, false);
+    await db.setActive(ops, id, false);
     assert.deepEqual(await db.listProjects(id), []);
     await assert.rejects(db.settings(id, buttons), hidden);
-    await assert.rejects(db.setGrant(id, buttons, "user", ada, "maintainer"), hidden);
-    await assert.rejects(db.createProject(operator, "Invalid", id), hidden);
-    await assert.rejects(db.setGrant(maintainer, buttons, "user", maintainer, null), last);
+    await assert.rejects(db.setGrant(stale, buttons, "user", ada, "maintainer"), { status: 401 });
+    await assert.rejects(db.createProject(ops, "Invalid", id), hidden);
+    await assert.rejects(db.setGrant(owner, buttons, "user", maintainer, null), last);
     assert.equal((await sql.query("SELECT FROM sessions WHERE user_id = $1", [id])).rowCount, 0);
     assert.deepEqual((await sql.query("SELECT name FROM credentials ORDER BY name")).rows,
       [{ name: "other" }, { name: "project" }]);
     assert.deepEqual((await db.settings(maintainer, buttons)).tokens.map(token => token.name), ["project"]);
     assert.equal((await db.directory(maintainer)).users.some(u => u.id === id), false);
-    await db.setActive(operator, id, true);
+    await db.setActive(ops, id, true);
+    await assert.rejects(db.setGrant(stale, buttons, "user", ada, "maintainer"), { status: 401 });
     assert.equal((await db.getProject(id, buttons)).role, "maintainer");
   });
 
   await t.test("project and instance audit histories are scoped, ordered and bounded", async () => {
     const { audit } = await db.settings(maintainer, buttons);
     assert.ok(audit.every(row => row.action.startsWith("grant.")));
-    assert.equal(audit[0].target, "disabled@example.org");
+    assert.match(audit[0].target, /^disabled@example\.org \(user [a-f0-9-]{36}\)$/);
     assert.equal(audit[0].actor, "owner@example.org");
     assert.equal(audit[0].action, "grant.maintainer");
     assert.equal(new Date(audit[0].at).toISOString(), audit[0].at);

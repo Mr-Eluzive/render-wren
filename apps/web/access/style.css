@@ -155,8 +155,9 @@ input[data-invalid], [data-slot="select-trigger"][data-invalid] { border-color: 
   box-shadow: 0 18px 80px #10251f36;
 }
 [data-slot$="dialog-title"] { margin-bottom: 20px; }
-[data-slot$="dialog-description"], code { display: block; margin-bottom: 22px; }
-code { user-select: all; padding: 15px; background: var(--wash); border-radius: 6px; }
+[data-slot$="dialog-description"], code[data-agent-hidden] { display: block; margin-bottom: 22px; }
+code { user-select: all; }
+code[data-agent-hidden] { padding: 15px; background: var(--wash); border-radius: 6px; }
 
 header { border-bottom: 1px solid var(--rule); background: var(--white); }
 .masthead { width: min(92%, 1270px); margin: auto; min-height: 72px; gap: 24px; }

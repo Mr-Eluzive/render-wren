@@ -18,7 +18,6 @@ export async function hashPassword(password: string) {
 export async function verifyPassword(password: string, hash: string | undefined) {
   const encoded = hash?.startsWith(prefix) ? hash.slice(prefix.length) : "";
   const match = /^([A-Za-z0-9+/]{22})\$([A-Za-z0-9+/]{43})$/.exec(encoded);
-  // Unknown accounts still incur the same Argon2 work.
   const nonce = match ? Buffer.from(match[1], "base64") : randomBytes(16);
   const expected = match ? Buffer.from(match[2], "base64") : Buffer.alloc(cost.tagLength);
   const actual = await derive("argon2id", { ...cost, nonce, message: password });

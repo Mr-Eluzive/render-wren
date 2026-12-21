@@ -36,6 +36,7 @@ export function Tokens({ tokens, projectId }: { tokens: Token[]; projectId?: str
           <li className="line" key={id}>
             <div>
               <strong><KeyRound />{name}</strong>
+              <p>Token ID <code>{id}</code></p>
               <p>{Date.parse(expiresAt) > Date.now() ? "Expires" : "Expired"} <DateTime iso={expiresAt} /></p>
             </div>
             <div className="actions">

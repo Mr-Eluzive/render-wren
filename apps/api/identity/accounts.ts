@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import { AccessError, mutate, record, requireOperator } from "../../../packages/db/identity/index.ts";
+import { AccessError, mutate, record, requireOperator, writeAs, type SessionWriter } from "../../../packages/db/identity/index.ts";
 import type { components } from "../../../packages/sdk/index.ts";
 import { digest, hashPassword, newSecret, verifyPassword } from "./secrets.ts";
 
@@ -24,9 +24,9 @@ export function validatePassword(password: string) {
   }
 }
 
-export async function invite(pool: Pool, actor: string, input: string) {
+export async function invite(pool: Pool, writer: SessionWriter, input: string) {
   const email = normalizeEmail(input);
-  return mutate(pool, async client => {
+  return writeAs(pool, writer, async (client, actor) => {
     await requireOperator(client, actor);
     const existing = await client.query("SELECT 1 FROM users WHERE email = $1", [email]);
     if (existing.rowCount) throw new AccessError(409, "EMAIL_IN_USE");
@@ -95,12 +95,12 @@ export async function readSession(pool: Pool, secret: string | undefined): Promi
   return { user, csrf };
 }
 
-export async function logout(pool: Pool, actor: string, secret: string) {
-  await mutate(pool, async client => {
+export async function logout(pool: Pool, writer: SessionWriter) {
+  await writeAs(pool, writer, async (client, actor) => {
     const result = await client.query<{ email: string }>(
       `DELETE FROM sessions s USING users u
        WHERE s.user_id = u.id AND u.id = $1 AND s.secret_hash = $2 RETURNING u.email`,
-      [actor, digest(secret)],
+      [actor, writer.sessionHash],
     );
     if (result.rowCount) await record(client, actor, "session.revoked", result.rows[0].email);
   });

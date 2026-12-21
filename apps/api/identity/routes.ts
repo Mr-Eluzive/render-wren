@@ -5,6 +5,7 @@ import manifest from "../../../packages/contracts/manifest.schema.json" with { t
 import openapi from "../../../packages/contracts/openapi.json" with { type: "json" };
 import { accept, invite, login, logout, readSession } from "./accounts.ts";
 import { changeToken, ciCredential, personalActor, personalTokens } from "./credentials.ts";
+import { digest } from "./secrets.ts";
 
 declare module "fastify" {
   interface FastifyContextConfig {
@@ -41,6 +42,12 @@ const projectToken = object({ p: uuid, id: uuid });
 
 function actor(request: FastifyRequest) {
   return request.getDecorator<string>("actor");
+}
+
+function writer(request: FastifyRequest) {
+  const secret = request.cookies[cookie];
+  if (!secret) throw new AccessError(401, "UNAUTHORIZED");
+  return { userId: actor(request), sessionHash: digest(secret) };
 }
 
 async function authenticate(pool: Pool, request: FastifyRequest) {
@@ -85,38 +92,36 @@ export function routes(server: FastifyInstance, pool: Pool) {
     });
 
     auth.delete("/session", async (request, reply) => {
-      const secret = request.cookies[cookie];
-      if (!secret) throw new AccessError(401, "UNAUTHORIZED");
-      await logout(pool, actor(request), secret);
+      await logout(pool, writer(request));
       return reply.clearCookie(cookie, cookieOptions).code(204).send();
     });
     auth.get("/openapi.json", async () => openapi);
     auth.get("/manifest.schema.json", async () => manifest);
     auth.post("/invitations", { schema: { body: object({ email }) } }, async (request, reply) => {
-      return reply.code(201).send(await invite(pool, actor(request), request.body.email));
+      return reply.code(201).send(await invite(pool, writer(request), request.body.email));
     });
     auth.get("/directory", async request => db.directory(actor(request)));
     auth.get("/audit", async request => ({ audit: await db.audit(actor(request)) }));
     auth.patch("/users/:u", {
       schema: { params: object({ u: uuid }), body: object({ active: { type: "boolean" } }) },
     }, async (request, reply) => {
-      await db.setActive(actor(request), request.params.u, request.body.active);
+      await db.setActive(writer(request), request.params.u, request.body.active);
       return reply.code(204).send();
     });
     auth.post("/teams", { schema: { body: object({ name }) } }, async (request, reply) => {
-      return reply.code(201).send(await db.createTeam(actor(request), request.body.name.trim()));
+      return reply.code(201).send(await db.createTeam(writer(request), request.body.name.trim()));
     });
     auth.route({
       method: ["PUT", "DELETE"], url: "/teams/:t/members/:u", schema: { params: member },
       async handler(request, reply) {
-        await db.setMember(actor(request), request.params.t, request.params.u, request.method === "PUT");
+        await db.setMember(writer(request), request.params.t, request.params.u, request.method === "PUT");
         return reply.code(204).send();
       },
     });
 
     auth.get("/projects", { config: projectRead }, async request => ({ projects: await db.listProjects(actor(request)) }));
     auth.post("/projects", { schema: { body: object({ name, maintainerId: uuid }) } }, async (request, reply) => {
-      return reply.code(201).send(await db.createProject(actor(request), request.body.name.trim(), request.body.maintainerId));
+      return reply.code(201).send(await db.createProject(writer(request), request.body.name.trim(), request.body.maintainerId));
     });
     auth.get("/projects/:p", { config: projectRead, schema: { params: project } }, async request => {
       return db.getProject(actor(request), request.params.p);
@@ -132,37 +137,37 @@ export function routes(server: FastifyInstance, pool: Pool) {
       schema: { params: grant, body: object({ role: { type: "string", enum: ["viewer", "reviewer", "maintainer"] } }) },
     }, async (request, reply) => {
       const { p, kind, id } = request.params;
-      await db.setGrant(actor(request), p, kind, id, request.body.role);
+      await db.setGrant(writer(request), p, kind, id, request.body.role);
       return reply.code(204).send();
     });
     auth.delete("/projects/:p/grants/:kind/:id", { schema: { params: grant } }, async (request, reply) => {
       const { p, kind, id } = request.params;
-      await db.setGrant(actor(request), p, kind, id, null);
+      await db.setGrant(writer(request), p, kind, id, null);
       return reply.code(204).send();
     });
 
     auth.get("/tokens", async request => personalTokens(pool, actor(request)));
     auth.post("/tokens", { schema: { body: object({ name }) } }, async (request, reply) => {
-      return reply.code(201).send(await changeToken(pool, actor(request), {
+      return reply.code(201).send(await changeToken(pool, writer(request), {
         kind: "create", project: null, name: request.body.name,
       }));
     });
     auth.delete("/tokens/:id", { schema: { params: object({ id: uuid }) } }, async (request, reply) => {
-      await changeToken(pool, actor(request), { kind: "revoke", project: null, id: request.params.id });
+      await changeToken(pool, writer(request), { kind: "revoke", project: null, id: request.params.id });
       return reply.code(204).send();
     });
     auth.post("/projects/:p/tokens", { schema: { params: project, body: object({ name }) } }, async (request, reply) => {
-      return reply.code(201).send(await changeToken(pool, actor(request), {
+      return reply.code(201).send(await changeToken(pool, writer(request), {
         kind: "create", project: request.params.p, name: request.body.name,
       }));
     });
     auth.post("/projects/:p/tokens/:id/rotate", { schema: { params: projectToken } }, async (request, reply) => {
-      return reply.code(201).send(await changeToken(pool, actor(request), {
+      return reply.code(201).send(await changeToken(pool, writer(request), {
         kind: "rotate", project: request.params.p, id: request.params.id,
       }));
     });
     auth.delete("/projects/:p/tokens/:id", { schema: { params: projectToken } }, async (request, reply) => {
-      await changeToken(pool, actor(request), { kind: "revoke", project: request.params.p, id: request.params.id });
+      await changeToken(pool, writer(request), { kind: "revoke", project: request.params.p, id: request.params.id });
       return reply.code(204).send();
     });
   });

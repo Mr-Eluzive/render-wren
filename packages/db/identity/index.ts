@@ -1,10 +1,10 @@
 import type { Pool, PoolClient } from "pg";
 import { AccessError, projectRole, requireCoverage, type Role, type Source } from "../../domain/access/index.ts";
 import type { components } from "../../sdk/generated.ts";
-import { mutate, snapshot } from "./transaction.ts";
+import { snapshot, writeAs, type SessionWriter } from "./transaction.ts";
 
 export { AccessError, type Role };
-export { migrate, mutate } from "./transaction.ts";
+export { migrate, mutate, writeAs, type SessionWriter } from "./transaction.ts";
 
 type Schema = components["schemas"];
 type AuditRow = Omit<Schema["Audit"], "at"> & { at: Date };
@@ -94,8 +94,8 @@ export function access(pool: Pool) {
       });
     },
 
-    setActive(actor: string, id: string, active: boolean) {
-      return mutate(pool, async client => {
+    setActive(writer: SessionWriter, id: string, active: boolean) {
+      return writeAs(pool, writer, async (client, actor) => {
         await requireOperator(client, actor);
         const { rows } = await client.query<{ email: string }>(
           "UPDATE users SET active = $2 WHERE id = $1 RETURNING email", [id, active]);
@@ -109,8 +109,8 @@ export function access(pool: Pool) {
       });
     },
 
-    createTeam(actor: string, name: string) {
-      return mutate<Schema["Team"]>(pool, async client => {
+    createTeam(writer: SessionWriter, name: string) {
+      return writeAs<Schema["Team"]>(pool, writer, async (client, actor) => {
         await requireOperator(client, actor);
         const { rows } = await client.query<{ id: string }>(
           "INSERT INTO teams (name) VALUES ($1) ON CONFLICT (name) DO NOTHING RETURNING id", [name]);
@@ -120,8 +120,8 @@ export function access(pool: Pool) {
       });
     },
 
-    setMember(actor: string, team: string, user: string, present: boolean) {
-      return mutate(pool, async client => {
+    setMember(writer: SessionWriter, team: string, user: string, present: boolean) {
+      return writeAs(pool, writer, async (client, actor) => {
         await requireOperator(client, actor);
         const name = await teamName(client, team);
         const email = await userEmail(client, user, present);
@@ -138,8 +138,8 @@ export function access(pool: Pool) {
       return projects(pool, actor);
     },
 
-    createProject(actor: string, name: string, maintainerId: string) {
-      return mutate(pool, async client => {
+    createProject(writer: SessionWriter, name: string, maintainerId: string) {
+      return writeAs(pool, writer, async (client, actor) => {
         await requireOperator(client, actor);
         const email = await userEmail(client, maintainerId, true);
         const { rows } = await client.query<{ id: string }>(
@@ -149,7 +149,7 @@ export function access(pool: Pool) {
         await client.query("INSERT INTO user_grants (project_id, user_id, role) VALUES ($1, $2, 'maintainer')",
           [id, maintainerId]);
         await record(client, actor, "project.created", name);
-        await record(client, actor, "grant.maintainer", email, id);
+        await record(client, actor, "grant.maintainer", `${email} (user ${maintainerId})`, id);
         return { id };
       });
     },
@@ -178,8 +178,8 @@ export function access(pool: Pool) {
       });
     },
 
-    setGrant(actor: string, project: string, kind: Source["kind"], id: string, role: Role | null) {
-      return mutate(pool, async client => {
+    setGrant(writer: SessionWriter, project: string, kind: Source["kind"], id: string, role: Role | null) {
+      return writeAs(pool, writer, async (client, actor) => {
         await requireMaintainer(client, actor, project);
         const name = kind === "user" ? await userEmail(client, id, role !== null) : await teamName(client, id);
         const table = kind === "user" ? "user_grants" : "team_grants";
@@ -192,7 +192,7 @@ export function access(pool: Pool) {
               WHERE ${table}.role <> excluded.role`, [project, id, role]);
         if (!changed.rowCount) return;
         if (role !== "maintainer") await checkCoverage(client);
-        await record(client, actor, `grant.${role ?? "removed"}`, name, project);
+        await record(client, actor, `grant.${role ?? "removed"}`, `${name} (${kind} ${id})`, project);
       });
     },
 
