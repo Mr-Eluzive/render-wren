@@ -34,16 +34,16 @@ Use a provisional 4 vCPU, 8 GiB Linux server with SSD and a separate runner on a
 - [x] Unit — test all direct and inherited role combinations and last-maintainer protection.
 - [x] Live — perform Ada's R2 scenario in two active browser sessions. Verify revoked API reads and hidden projects.
 - [x] Perf — load the project picker with 20 clients. Fail above 250 ms p95.
-- [ ] Maintainer interaction review of project access before merge.
+- [x] Maintainer interaction review of project access before merge.
 
 ### 03 · Artifact provider · R8, R9
 
-- [ ] After 01. Own packages/storage and tests/storage.
-- [ ] Implement local durable storage and a second in-memory contract double. Expose one provider interface.
-- [ ] Create verify-storage and run it against the real filesystem.
-- [ ] Unit — run identical provider tests for digest mismatch, traversal, missing objects, cancellation and repeated writes.
-- [ ] Live — interrupt a disk write, restart, retry and retrieve byte-identical PNGs. No partial object is visible.
-- [ ] Perf — stream the fixture set with four writers. Fail above 128 MiB additional peak RSS in the storage harness.
+- [x] After 01. Own packages/storage and tests/storage.
+- [x] Implement local durable storage and a second in-memory contract double. Expose one provider interface.
+- [x] Create [verify-storage](../.agents/skills/verify-storage/SKILL.md) and run it against the real filesystem.
+- [x] Unit — run identical provider tests for digest mismatch, traversal, missing objects, cancellation and repeated writes.
+- [x] Live — interrupt a disk write, restart, retry and retrieve byte-identical PNGs. No partial object is visible.
+- [x] Perf — stream the fixture set with four writers. Fail above 128 MiB additional peak RSS in the storage harness.
 
 ### 04 · First end-to-end upload · R3, R7, R8
 
