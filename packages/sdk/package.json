@@ -5,7 +5,7 @@
   "license": "MIT",
   "exports": "./index.ts",
   "scripts": {
-    "generate": "openapi-typescript ../contracts/openapi.json -o generated.ts"
+    "generate": "node generate.ts"
   },
   "dependencies": {
     "openapi-fetch": "0.17.0"
