@@ -14,9 +14,10 @@
     "api": "node apps/api/identity/server.ts",
     "web": "pnpm --filter @renderwren/web dev",
     "typecheck": "tsc --noEmit && pnpm --filter @renderwren/reference typecheck && pnpm --filter @renderwren/web typecheck",
-    "test": "node --test packages/contracts/*.test.ts packages/domain/access/*.test.ts",
+    "test": "node --test packages/contracts/*.test.ts packages/domain/access/*.test.ts tests/storage/*.test.ts",
     "verify:contracts": "node tests/contracts/live.ts",
     "verify:identity": "bash deploy/postgres.sh verify",
+    "verify:storage": "node --test tests/storage/*.test.ts && node tests/storage/live.ts && node tests/storage/perf.ts",
     "demo": "bash deploy/postgres.sh demo",
     "verify:storybook": "pnpm --filter @renderwren/reference verify",
     "perf": "node tests/perf/manifest.ts"

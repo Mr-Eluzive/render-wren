@@ -12,6 +12,8 @@ pnpm typecheck
 pnpm test
 pnpm verify:contracts
 pnpm perf
+node tests/storage/live.ts
+node tests/storage/perf.ts
 pnpm --filter @renderwren/web build
 node --test packages/db/identity/db.test.ts
 node tests/identity/live.ts
