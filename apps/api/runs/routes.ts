@@ -37,8 +37,8 @@ type Run = { Params: { r: string } };
 type Artifact = { Params: { r: string; digest: string } };
 
 function uuid(value: string) {
-  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value)) throw new AccessError(400, "BAD_REQUEST");
-  return value;
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)) throw new AccessError(400, "BAD_REQUEST");
+  return value.toLowerCase();
 }
 
 function artifact({ r, digest }: Artifact["Params"]) {
@@ -88,7 +88,7 @@ export function runRoutes(api: FastifyInstance, pool: Pool, store: ArtifactStore
     },
   }, async (request, reply) => {
     manifest(request.body);
-    const result = await db.submit(ci(request), request.params.p, request.headers["idempotency-key"], request.body);
+    const result = await db.submit(ci(request), request.params.p.toLowerCase(), request.headers["idempotency-key"], request.body);
     return reply.code(result.created ? 201 : 200).send(result.submission);
   });
 

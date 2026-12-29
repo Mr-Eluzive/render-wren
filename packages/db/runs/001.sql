@@ -1,7 +1,6 @@
 CREATE TABLE runs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   project_id uuid NOT NULL REFERENCES projects,
-  -- Revocation deletes a credential, never its submissions.
   token_id uuid NOT NULL,
   submission_key text COLLATE "C" NOT NULL CHECK (submission_key ~ '^[!-~]{1,128}$'),
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -52,7 +51,6 @@ CREATE TABLE artifact_refs (
   FOREIGN KEY (run_id, project_id, digest) REFERENCES run_receipts
 );
 
--- A zero-based index into the sealed manifest identifies even a multi-KiB case key.
 CREATE TABLE run_jobs (
   run_id uuid REFERENCES runs,
   case_index integer CHECK (case_index BETWEEN 0 AND 4999),

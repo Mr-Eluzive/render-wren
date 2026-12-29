@@ -102,7 +102,9 @@ function App() {
     const current = ++sequence.current;
     const next = await load(location.pathname, location.search);
     if (sequence.current === current) {
-      setScreen(next);
+      setScreen(next.kind === "ready" && next.page.kind === "run"
+        ? { ...next, page: { ...next.page, search: location.search } }
+        : next);
       setNavigating(false);
     }
   }, []);
@@ -115,9 +117,7 @@ function App() {
   }
 
   const visit = useEffectEvent(() => {
-    if (screen?.kind === "ready" && screen.page.kind === "run" && screen.path === location.pathname) {
-      ++sequence.current;
-      setNavigating(false);
+    if (!navigating && screen?.kind === "ready" && screen.page.kind === "run" && screen.path === location.pathname) {
       setScreen({ ...screen, page: { ...screen.page, search: location.search } });
       return;
     }

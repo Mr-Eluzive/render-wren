@@ -65,7 +65,7 @@ async function loadPage(api: Client, path: string, search: string, user: User) {
       return { kind: "admin", directory, path } as const;
     }
   }
-  const run = /^\/runs\/([a-f0-9-]{36})$/.exec(path);
+  const run = /^\/runs\/([a-f0-9-]{36})$/i.exec(path);
   if (run) {
     const params = { path: { r: run[1] } };
     const summary = api.GET("/api/v1/runs/{r}", { params });

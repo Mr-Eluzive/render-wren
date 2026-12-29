@@ -10,7 +10,7 @@ In `pnpm demo`, sign in as Ada and open Cards. Set Branch to `feature/cards`, ap
 
 ## Driving it with Playwright
 
-Run [verify-ingest](../SKILL.md). Compare `history-390.png` and `history-1280.png` with the corresponding `run-*.png`. The filter must survive reload and Back. The browser must decode the selected PNG. After the operator removes Ada from Design, both sessions and her personal credential must receive 404 for saved images.
+Run [verify-ingest](../SKILL.md). Compare `history-390.png` and `history-1280.png` with the corresponding `run-*.png`. All three filters must survive reload and Back. The browser must decode the selected PNG and reopen the saved Compact card finding. After the operator removes Ada from Design, both sessions and her personal credential must receive 404 for saved images. Switching cases while the browser rechecks access must still end on **Run unavailable**.
 
 ## Gotchas
 

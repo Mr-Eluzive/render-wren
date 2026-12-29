@@ -176,6 +176,11 @@ export async function verifyIngest(pool: Pool, origin: string, admin: Client, vi
     await curl(`${neutralUrl}/complete`, secret, 202, "-X", "POST");
     const current = await viewer.GET("/api/v1/runs/{r}", { params: { path: { r: neutral.id } } });
     assert.deepEqual(current.data, await curl(neutralUrl, secret, 200));
+    const history = await viewer.GET("/api/v1/projects/{p}/runs", {
+      params: { path: { p: project.toUpperCase() } },
+    });
+    assert.equal(history.response.status, 200);
+    assert.equal(history.data?.runs[0].id, neutral.id);
     const foreign = await viewer.GET("/api/v1/runs/{r}/artifacts/{digest}", {
       params: { path: { r: neutral.id, digest } }, parseAs: "arrayBuffer",
     });

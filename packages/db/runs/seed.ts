@@ -3,7 +3,6 @@ import fixture from "../../../fixtures/neutral/success.json" with { type: "json"
 import type { CI } from "./index.ts";
 
 export async function seedHistory(pool: Pool, auth: CI): Promise<void> {
-  // A failed capture needs a job but no synthetic receipt or disk object.
   const { id, mode, viewport } = fixture.cases[0];
   const manifest = {
     ...fixture, suite: "history-seed", git: { ...fixture.git, branch: "main" },
