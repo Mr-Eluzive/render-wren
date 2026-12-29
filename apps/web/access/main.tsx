@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createAgent } from "@ui-sdk/react/agent";
 import { Button } from "@ui-sdk/react/button";
@@ -13,6 +13,8 @@ import { Settings } from "./settings";
 import { Account } from "./tokens";
 import { Link, type Notice, Workspace } from "./workspace";
 import "./style.css";
+import { RunDetail } from "../runs/detail";
+import "../runs/style.css";
 
 Object.assign(window, { agent: createAgent() });
 
@@ -26,7 +28,7 @@ function Masthead({ screen, signOut, reload }: { screen: Ready; signOut: () => v
       <div className="masthead">
         <Link href="/"><Brand /></Link>
         <nav aria-label="Main">
-          <Link href="/" active={path === "/" || path.startsWith("/projects/")}>
+          <Link href="/" active={path === "/" || path.startsWith("/projects/") || path.startsWith("/runs/")}>
             <FolderClosed />My projects
           </Link>
           {user.operator && (
@@ -61,16 +63,18 @@ function Masthead({ screen, signOut, reload }: { screen: Ready; signOut: () => v
 function Content({ page }: { page: Page }) {
   switch (page.kind) {
     case "projects": return <Projects projects={page.projects} />;
-    case "project": return <ProjectDetail project={page.project} />;
+    case "project": return <ProjectDetail page={page} />;
+    case "run": return <RunDetail page={page} />;
     case "settings": return <Settings page={page} />;
     case "admin":
     case "adminAudit": return <Administration page={page} />;
     case "account": return <Account tokens={page.tokens} />;
     case "unavailable": {
-      const project = location.pathname.startsWith("/projects/");
+      const resource = location.pathname.startsWith("/projects/") ? "Project"
+        : location.pathname.startsWith("/runs/") ? "Run" : "Page";
       return (
         <>
-          <h1>{project && page.status === 404 ? "Project unavailable" : "Page unavailable"}</h1>
+          <h1>{page.status === 404 ? resource : "Page"} unavailable</h1>
           <p>{page.status === 403 ? "You don’t have permission to open this page." : "Check the link or ask for access."}</p>
           <Link className="back" href="/"><ArrowLeft />My projects</Link>
         </>
@@ -96,7 +100,7 @@ function App() {
   const sequence = useRef(0);
   const reload = useCallback(async () => {
     const current = ++sequence.current;
-    const next = await load(location.pathname);
+    const next = await load(location.pathname, location.search);
     if (sequence.current === current) {
       setScreen(next);
       setNavigating(false);
@@ -110,11 +114,18 @@ function App() {
     setScreen({ kind: "guest" });
   }
 
+  const visit = useEffectEvent(() => {
+    if (screen?.kind === "ready" && screen.page.kind === "run" && screen.path === location.pathname) {
+      ++sequence.current;
+      setNavigating(false);
+      setScreen({ ...screen, page: { ...screen.page, search: location.search } });
+      return;
+    }
+    setNavigating(true);
+    void reload();
+  });
+
   useEffect(() => {
-    const visit = () => {
-      setNavigating(true);
-      void reload();
-    };
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted) {
         setScreen(undefined);

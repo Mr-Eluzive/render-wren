@@ -1,4 +1,5 @@
 import { createClient, type components } from "@renderwren/sdk";
+import { historyQuery, runSnapshot } from "../runs/data";
 
 type Schema = components["schemas"];
 export type User = Schema["User"];
@@ -45,7 +46,7 @@ export function message(error: unknown) {
   return error instanceof RequestError ? error.message : "Couldn’t reach RenderWren. Check your connection and try again.";
 }
 
-async function loadPage(api: Client, path: string, user: User) {
+async function loadPage(api: Client, path: string, search: string, user: User) {
   if (path === "/") {
     const { projects } = await request(api.GET("/api/v1/projects"));
     return { kind: "projects", projects } as const;
@@ -64,11 +65,30 @@ async function loadPage(api: Client, path: string, user: User) {
       return { kind: "admin", directory, path } as const;
     }
   }
+  const run = /^\/runs\/([a-f0-9-]{36})$/.exec(path);
+  if (run) {
+    const params = { path: { r: run[1] } };
+    const summary = api.GET("/api/v1/runs/{r}", { params });
+    const [data, { cases }] = await Promise.all([
+      request(summary), request(api.GET("/api/v1/runs/{r}/cases", { params })),
+    ]);
+    return { kind: "run", snapshot: runSnapshot(data, (await summary).response), cases, search } as const;
+  }
   const match = /^\/projects\/([a-f0-9-]{36})(\/settings(?:\/tokens|\/audit)?)?$/i.exec(path);
   if (match) {
     const params = { path: { p: match[1] } };
+    if (!match[2]) {
+      const query = historyQuery(search);
+      const [project, history] = await Promise.all([
+        request(api.GET("/api/v1/projects/{p}", { params })),
+        query && request(api.GET("/api/v1/projects/{p}/runs", { params: { ...params, query } })).catch(error => {
+          if (error instanceof RequestError && error.status === 400) return null;
+          throw error;
+        }),
+      ]);
+      return { kind: "project", project, history, search } as const;
+    }
     const project = await request(api.GET("/api/v1/projects/{p}", { params }));
-    if (!match[2]) return { kind: "project", project } as const;
     const settings = await request(api.GET("/api/v1/projects/{p}/settings", { params }));
     const directory = match[2] === "/settings" ? await request(api.GET("/api/v1/directory")) : null;
     return { kind: "settings", project, settings, directory, path } as const;
@@ -76,12 +96,12 @@ async function loadPage(api: Client, path: string, user: User) {
   throw new RequestError(404, "This page is unavailable.");
 }
 
-export async function load(path: string) {
+export async function load(path: string, search: string) {
   try {
     const { user, csrf } = await request(guest.GET("/api/v1/session"));
     const api = createClient("", { csrf });
     try {
-      const page = await loadPage(api, path, user);
+      const page = await loadPage(api, path, search, user);
       return { kind: "ready", path, user, api, page } as const;
     } catch (error) {
       if (error instanceof RequestError && [404, 403].includes(error.status)) {
