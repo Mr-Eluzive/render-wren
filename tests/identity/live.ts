@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
+import { rmSync } from "node:fs"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -21,7 +22,14 @@ assert.ok(url.protocol === "postgres:" && url.hostname === "127.0.0.1" &&
   url.pathname === "/renderwren_test" && !url.search, "Disposable local test database required")
 url.pathname = "/renderwren_http_test"
 const pool = new Pool({ connectionString: url.href })
-const root = await mkdtemp(join(tmpdir(), "wren-artifacts-"))
+async function scratch(prefix: string) {
+  const directory = await mkdtemp(join(tmpdir(), prefix))
+  // Vite can call process.exit() on SIGTERM before async cleanup finishes.
+  if (demo) process.once("exit", () => rmSync(directory, { recursive: true, force: true }))
+  return directory
+}
+
+const root = await scratch("wren-artifacts-")
 const store = diskStore(root)
 const server = createServer(pool, store)
 const operator = { email: "operator@example.test", password: randomBytes(18).toString("base64url") }
@@ -238,7 +246,7 @@ try {
   await exercise(origin)
   if (demo) {
     const web = await startWeb(origin, true)
-    const dir = await mkdtemp(join(tmpdir(), "renderwren-"))
+    const dir = await scratch("renderwren-")
     try {
       const file = join(dir, "accounts.txt")
       await writeFile(file, [operator, ada].map(user => `${user.email} ${user.password}\n`).join(""), { mode: 0o600 })
