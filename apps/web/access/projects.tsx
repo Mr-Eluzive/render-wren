@@ -3,8 +3,9 @@ import { Input, InputClear, InputGroup } from "@ui-sdk/react/input";
 import {
   ArrowLeft, ArrowRight, Eye, FolderOpen, MessageSquareText, Plus, Search, Settings2, ShieldCheck, UserRound, Users, X,
 } from "lucide-react";
-import type { Project, Role } from "./api";
+import type { Page, Project, Role } from "./api";
 import { Link, useWorkspace } from "./workspace";
+import { RunHistory } from "../runs/history";
 
 const roles = {
   viewer: { label: "Viewer", icon: Eye, description: "You can view this project." },
@@ -96,16 +97,18 @@ export function Projects({ projects }: { projects: Project[] }) {
   );
 }
 
-export function ProjectDetail({ project }: { project: Project }) {
+export function ProjectDetail({ page }: { page: Extract<Page, { kind: "project" }> }) {
+  const { project } = page;
   return (
     <>
       <Link href="/" className="back"><ArrowLeft />My projects</Link>
-      <div className="heading">
-        <h1>{project.name}</h1>
+      <div className="heading project-heading">
+        <h1><Landscape id={project.id} />{project.name}</h1>
         {project.role === "maintainer" && (
-          <Link href={`/projects/${project.id}/settings`} className="primary"><Settings2 />Project settings</Link>
+          <Link href={`/projects/${project.id}/settings`} className="secondary"><Settings2 />Project settings</Link>
         )}
       </div>
+      <RunHistory page={page} />
       <section className="panel">
         <div className="line"><h2>Your access</h2><RoleTag role={project.role} /></div>
         <p>{roles[project.role].description}</p>

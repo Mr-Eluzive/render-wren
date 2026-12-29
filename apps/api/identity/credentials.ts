@@ -14,24 +14,28 @@ function bearerDigest(header: string | undefined) {
   return digest(match[1]);
 }
 
-export async function ciCredential(pool: Pool, header: string | undefined) {
-  const { rows: [credential] } = await pool.query<{ projectId: string; tokenId: string }>(
-    `SELECT project_id AS "projectId", id AS "tokenId" FROM credentials
-     WHERE secret_hash = $1 AND project_id IS NOT NULL AND expires_at > now()`,
+export async function bearerActor(pool: Pool, header: string | undefined) {
+  const { rows: [credential] } = await pool.query<{ projectId: string | null; tokenId: string; userId: string | null }>(
+    `SELECT c.project_id AS "projectId", c.id AS "tokenId", u.id AS "userId"
+     FROM credentials c LEFT JOIN users u ON u.id = c.user_id AND u.active
+     WHERE c.secret_hash = $1 AND c.expires_at > now()`,
     [bearerDigest(header)],
   );
-  if (!credential) throw new AccessError(401, "UNAUTHORIZED");
+  if (credential?.projectId) return { projectId: credential.projectId, tokenId: credential.tokenId };
+  if (credential?.userId) return { userId: credential.userId };
+  throw new AccessError(401, "UNAUTHORIZED");
+}
+
+export async function ciCredential(pool: Pool, header: string | undefined) {
+  const credential = await bearerActor(pool, header);
+  if (!credential.projectId) throw new AccessError(401, "UNAUTHORIZED");
   return credential;
 }
 
 export async function personalActor(pool: Pool, header: string) {
-  const { rows: [actor] } = await pool.query<{ id: string }>(
-    `SELECT u.id FROM credentials c JOIN users u ON u.id = c.user_id
-     WHERE c.secret_hash = $1 AND c.expires_at > now() AND u.active`,
-    [bearerDigest(header)],
-  );
-  if (!actor) throw new AccessError(401, "UNAUTHORIZED");
-  return actor.id;
+  const actor = await bearerActor(pool, header);
+  if (!actor.userId) throw new AccessError(401, "UNAUTHORIZED");
+  return actor.userId;
 }
 
 export async function personalTokens(pool: Pool, actor: string) {

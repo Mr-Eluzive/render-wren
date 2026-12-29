@@ -47,12 +47,13 @@ Use a provisional 4 vCPU, 8 GiB Linux server with SSD and a separate runner on a
 
 ### 04 · First end-to-end upload · R3, R7, R8
 
-- [ ] After 02 and 03. Own apps/api/runs, packages/db/runs, apps/web/runs and tests/ingest.
-- [ ] Seal uploads transactionally, queue jobs and expose branch history with progress and protected images.
-- [ ] Create verify-ingest and the bounded completion model. Extend contracts, DB, API, web and storage checks.
-- [ ] Unit — test conflicts, replay, quota rejection and cross-project references.
-- [ ] Live — use curl without Storybook. Disconnect and retry, double-submit completion, then reload a filtered branch URL. Verify one run and one job per case. Revoke access and retry image reads.
-- [ ] Perf — sustain four concurrent fixture uploads with 20 readers. Fail above 300 ms p95 run-list latency or 256 MiB API RSS growth.
+- [x] After 02 and 03. Own apps/api/runs, packages/db/runs, apps/web/runs and tests/ingest.
+- [x] Seal uploads transactionally, queue jobs and expose branch history with progress and protected images.
+- [x] Create [verify-ingest](../.agents/skills/verify-ingest/SKILL.md) and the [bounded completion model](../.agents/skills/verify-formal/SKILL.md). Extend contracts, DB, API, web and storage checks.
+- [x] Unit — test conflicts, replay, quota rejection and cross-project references.
+- [x] Live — use curl without Storybook. Disconnect and retry, double-submit completion, then reload a filtered branch URL. Verify one run and one job per case. Revoke access and retry image reads.
+- [x] Perf — sustain four concurrent fixture uploads with 20 readers. Fail above 300 ms p95 run-list latency or 256 MiB API RSS growth.
+- [ ] Maintainer interaction review of branch history and run details before merge.
 
 ### 05 · Comparison engine · R5, R6, R8, R10
 

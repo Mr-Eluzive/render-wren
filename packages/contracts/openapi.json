@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "RenderWren API",
-    "version": "1.1.0",
-    "description": "The identity API supports sessions, teams and project grants. Use the session CSRF value on cookie-authenticated writes. The separate contract server implements only the two run examples and stores no uploads."
+    "version": "1.2.0",
+    "description": "Use a project bearer token to publish and poll its own runs. Read history and screenshots with a session or personal bearer token. Cookie-authenticated writes require CSRF. The separate fixture server only implements the createRun and getRun examples."
   },
   "security": [{ "bearer": [] }],
   "paths": {
@@ -228,9 +228,24 @@
       }
     },
     "/api/v1/projects/{p}/runs": {
+      "get": {
+        "operationId": "listRuns", "security": [{ "session": [] }, { "bearer": [] }],
+        "summary": "Read up to 20 runs, newest first. Keep filters unchanged when passing a cursor.",
+        "parameters": [
+          { "$ref": "#/components/parameters/Project" },
+          { "name": "branch", "in": "query", "schema": { "type": "string", "minLength": 1, "maxLength": 256 } },
+          { "name": "sha", "in": "query", "schema": { "type": "string", "pattern": "^[a-f0-9]{1,64}$" } },
+          { "name": "status", "in": "query", "schema": { "enum": ["uploading","queued","comparing","complete","failed"] } },
+          { "name": "cursor", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Matching runs", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RunPage" } } } },
+          "default": { "$ref": "#/components/responses/AccessError" }
+        }
+      },
       "post": {
         "operationId": "createRun",
-        "summary": "Validate a manifest and list distinct PNG digests",
+        "summary": "Create or resume a submission with a project token",
         "parameters": [
           { "name": "p", "in": "path", "required": true, "schema": { "type": "string", "minLength": 1, "maxLength": 100 }, "example": "demo" },
           {
@@ -272,8 +287,9 @@
           }
         },
         "responses": {
+          "200": { "description": "Matching replay with outstanding digests", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Submission" } } } },
           "201": {
-            "description": "Valid submission. The review URL is a placeholder.",
+            "description": "New submission. The fixture server returns a placeholder instead.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/Submission" },
@@ -287,6 +303,8 @@
           },
           "400": { "$ref": "#/components/responses/Problem" },
           "401": { "$ref": "#/components/responses/Problem" },
+          "404": { "$ref": "#/components/responses/Problem" },
+          "409": { "$ref": "#/components/responses/Problem" },
           "413": { "$ref": "#/components/responses/Problem" },
           "415": { "$ref": "#/components/responses/Problem" },
           "422": { "$ref": "#/components/responses/Problem" }
@@ -296,18 +314,26 @@
     "/api/v1/runs/{r}": {
       "get": {
         "operationId": "getRun",
-        "summary": "Read the fixed example run",
+        "summary": "Read run progress. Project credentials can poll only their own submissions.",
+        "security": [{ "session": [] }, { "bearer": [] }],
         "parameters": [
-          { "name": "r", "in": "path", "required": true, "schema": { "type": "string", "minLength": 1, "maxLength": 100 }, "example": "fixture" }
+          { "name": "r", "in": "path", "required": true, "schema": { "type": "string", "minLength": 1, "maxLength": 100 }, "example": "fixture" },
+          { "name": "If-None-Match", "in": "header", "schema": { "type": "string" } }
         ],
         "responses": {
           "200": {
-            "description": "An initial comparison awaiting visual approval.",
+            "description": "Run summary. Comparison counts are provisional until completion.",
+            "headers": {
+              "ETag": { "schema": { "type": "string" } },
+              "Retry-After": { "schema": { "type": "integer" } }
+            },
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/Run" },
                 "example": {
                   "id": "fixture", "suite": "controls", "branch": "feature/controls",
+                  "projectId": "demo", "producer": "neutral@1.0.0", "createdAt": "2026-01-01T00:00:00.000Z",
+                  "upload": { "received": 1, "total": 1 }, "failedCaptures": 0, "failedScans": 0,
                   "sha": "0123456789abcdef0123456789abcdef01234567",
                   "state": "complete", "progress": { "completed": 1, "total": 1 },
                   "baselineId": null, "counts": { "added": 1, "changed": 0, "removed": 0, "issues": 0 },
@@ -316,9 +342,60 @@
               }
             }
           },
+          "304": { "description": "Unchanged run" },
           "400": { "$ref": "#/components/responses/Problem" },
           "401": { "$ref": "#/components/responses/Problem" },
           "404": { "$ref": "#/components/responses/Problem" }
+        }
+      }
+    },
+    "/api/v1/runs/{r}/complete": {
+      "post": {
+        "operationId": "completeRun", "summary": "Seal once and queue one job per case",
+        "parameters": [{ "$ref": "#/components/parameters/Run" }],
+        "responses": {
+          "202": { "description": "Sealed or previously sealed run", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Run" } } } },
+          "409": { "description": "Missing uploads", "content": { "application/problem+json": { "schema": {
+            "allOf": [{ "$ref": "#/components/schemas/AccessError" }, { "type": "object", "required": ["missingDigests"], "properties": {
+              "missingDigests": { "type": "array", "items": { "type": "string" } }
+            } }]
+          } } } },
+          "default": { "$ref": "#/components/responses/AccessError" }
+        }
+      }
+    },
+    "/api/v1/runs/{r}/cases": {
+      "get": {
+        "operationId": "listRunCases", "security": [{ "session": [] }, { "bearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/Run" }],
+        "responses": {
+          "200": { "description": "Capture outcomes and accessibility scans", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RunCases" } } } },
+          "default": { "$ref": "#/components/responses/AccessError" }
+        }
+      }
+    },
+    "/api/v1/runs/{r}/artifacts/{digest}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/Run" },
+        { "name": "digest", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[0-9a-f]{64}$" } }
+      ],
+      "put": {
+        "operationId": "putArtifact", "summary": "Stream one declared PNG with the submitting project token",
+        "requestBody": { "required": true, "content": { "image/png": { "schema": { "type": "string", "format": "binary" } } } },
+        "responses": {
+          "204": { "description": "Verified upload or matching replay" },
+          "413": { "$ref": "#/components/responses/AccessError" },
+          "422": { "$ref": "#/components/responses/AccessError" },
+          "429": { "$ref": "#/components/responses/AccessError" },
+          "default": { "$ref": "#/components/responses/AccessError" }
+        }
+      },
+      "get": {
+        "operationId": "getArtifact", "summary": "Read a private screenshot referenced by this sealed run",
+        "security": [{ "session": [] }, { "bearer": [] }],
+        "responses": {
+          "200": { "description": "PNG, no-store", "content": { "image/png": { "schema": { "type": "string", "format": "binary" } } } },
+          "default": { "$ref": "#/components/responses/AccessError" }
         }
       }
     }
@@ -332,6 +409,7 @@
     "parameters": {
       "Id": { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
       "Project": { "name": "p", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "Run": { "name": "r", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
       "User": { "name": "u", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
     },
     "requestBodies": {
@@ -414,11 +492,30 @@
           "missingDigests": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[0-9a-f]{64}$" } }
         }
       },
+      "RunPage": {
+        "type": "object", "required": ["runs","nextCursor"], "properties": {
+          "runs": { "type": "array", "items": { "$ref": "#/components/schemas/Run" } },
+          "nextCursor": { "type": ["string","null"] }
+        }
+      },
+      "RunCases": {
+        "type": "object", "required": ["cases"], "properties": {
+          "cases": { "type": "array", "items": { "$ref": "./manifest.schema.json#/$defs/Case" } }
+        }
+      },
       "Run": {
         "type": "object",
-        "required": ["id", "suite", "branch", "sha", "state", "progress", "baselineId", "counts", "verdict"],
+        "required": ["id", "suite", "branch", "sha", "state", "progress", "baselineId", "counts", "verdict", "projectId", "createdAt", "producer", "upload", "failedCaptures", "failedScans"],
         "properties": {
           "id": { "type": "string" },
+          "projectId": { "type": "string" },
+          "createdAt": { "type": "string" },
+          "producer": { "type": "string" },
+          "failedCaptures": { "type": "integer", "minimum": 0 },
+          "failedScans": { "type": "integer", "minimum": 0 },
+          "upload": { "type": "object", "required": ["received","total"], "properties": {
+            "received": { "type": "integer", "minimum": 0 }, "total": { "type": "integer", "minimum": 0 }
+          } },
           "suite": { "type": "string" },
           "branch": { "type": "string" },
           "sha": { "type": "string" },
@@ -454,7 +551,8 @@
               "UNAUTHORIZED", "NOT_FOUND", "INVALID_IDEMPOTENCY_KEY", "BAD_REQUEST",
               "UNSUPPORTED_MEDIA_TYPE", "MANIFEST_TOO_LARGE", "INVALID_MANIFEST",
               "UNSUPPORTED_VERSION", "PROFILE_HASH_MISMATCH", "DUPLICATE_KEY", "MISSING_CASE",
-              "UNEXPECTED_CASE", "INCONSISTENT_EVIDENCE", "INTERNAL_ERROR"
+              "UNEXPECTED_CASE", "INCONSISTENT_EVIDENCE", "INTERNAL_ERROR",
+              "IDEMPOTENCY_CONFLICT", "UPLOAD_QUOTA", "PAYLOAD_TOO_LARGE"
             ]
           },
           "requestId": { "type": "string" }

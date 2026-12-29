@@ -340,9 +340,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Read up to 20 runs, newest first. Keep filters unchanged when passing a cursor. */
+        get: operations["listRuns"];
         put?: never;
-        /** Validate a manifest and list distinct PNG digests */
+        /** Create or resume a submission with a project token */
         post: operations["createRun"];
         delete?: never;
         options?: never;
@@ -357,9 +358,63 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read the fixed example run */
+        /** Read run progress. Project credentials can poll only their own submissions. */
         get: operations["getRun"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{r}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Seal once and queue one job per case */
+        post: operations["completeRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{r}/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listRunCases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{r}/artifacts/{digest}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                r: components["parameters"]["Run"];
+                digest: string;
+            };
+            cookie?: never;
+        };
+        /** Read a private screenshot referenced by this sealed run */
+        get: operations["getArtifact"];
+        /** Stream one declared PNG with the submitting project token */
+        put: operations["putArtifact"];
         post?: never;
         delete?: never;
         options?: never;
@@ -462,8 +517,24 @@ export interface components {
             reviewUrl: string;
             missingDigests: string[];
         };
+        RunPage: {
+            runs: components["schemas"]["Run"][];
+            nextCursor: string | null;
+        };
+        RunCases: {
+            cases: components["schemas"]["Case"][];
+        };
         Run: {
             id: string;
+            projectId: string;
+            createdAt: string;
+            producer: string;
+            failedCaptures: number;
+            failedScans: number;
+            upload: {
+                received: number;
+                total: number;
+            };
             suite: string;
             branch: string;
             sha: string;
@@ -487,7 +558,7 @@ export interface components {
             status: number;
             title: string;
             /** @enum {unknown} */
-            code: "UNAUTHORIZED" | "NOT_FOUND" | "INVALID_IDEMPOTENCY_KEY" | "BAD_REQUEST" | "UNSUPPORTED_MEDIA_TYPE" | "MANIFEST_TOO_LARGE" | "INVALID_MANIFEST" | "UNSUPPORTED_VERSION" | "PROFILE_HASH_MISMATCH" | "DUPLICATE_KEY" | "MISSING_CASE" | "UNEXPECTED_CASE" | "INCONSISTENT_EVIDENCE" | "INTERNAL_ERROR";
+            code: "UNAUTHORIZED" | "NOT_FOUND" | "INVALID_IDEMPOTENCY_KEY" | "BAD_REQUEST" | "UNSUPPORTED_MEDIA_TYPE" | "MANIFEST_TOO_LARGE" | "INVALID_MANIFEST" | "UNSUPPORTED_VERSION" | "PROFILE_HASH_MISMATCH" | "DUPLICATE_KEY" | "MISSING_CASE" | "UNEXPECTED_CASE" | "INCONSISTENT_EVIDENCE" | "INTERNAL_ERROR" | "IDEMPOTENCY_CONFLICT" | "UPLOAD_QUOTA" | "PAYLOAD_TOO_LARGE";
             requestId: string;
         };
         Label: string;
@@ -598,6 +669,7 @@ export interface components {
     parameters: {
         Id: string;
         Project: string;
+        Run: string;
         User: string;
     };
     requestBodies: {
@@ -1161,6 +1233,34 @@ export interface operations {
             default: components["responses"]["AccessError"];
         };
     };
+    listRuns: {
+        parameters: {
+            query?: {
+                branch?: string;
+                sha?: string;
+                status?: "uploading" | "queued" | "comparing" | "complete" | "failed";
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                p: components["parameters"]["Project"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matching runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunPage"];
+                };
+            };
+            default: components["responses"]["AccessError"];
+        };
+    };
     createRun: {
         parameters: {
             query?: never;
@@ -1229,7 +1329,16 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Valid submission. The review URL is a placeholder. */
+            /** @description Matching replay with outstanding digests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Submission"];
+                };
+            };
+            /** @description New submission. The fixture server returns a placeholder instead. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -1249,6 +1358,8 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             413: components["responses"]["Problem"];
             415: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
@@ -1257,7 +1368,9 @@ export interface operations {
     getRun: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
             path: {
                 /** @example fixture */
                 r: string;
@@ -1266,9 +1379,11 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description An initial comparison awaiting visual approval. */
+            /** @description Run summary. Comparison counts are provisional until completion. */
             200: {
                 headers: {
+                    ETag?: string;
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1277,6 +1392,15 @@ export interface operations {
                      *       "id": "fixture",
                      *       "suite": "controls",
                      *       "branch": "feature/controls",
+                     *       "projectId": "demo",
+                     *       "producer": "neutral@1.0.0",
+                     *       "createdAt": "2026-01-01T00:00:00.000Z",
+                     *       "upload": {
+                     *         "received": 1,
+                     *         "total": 1
+                     *       },
+                     *       "failedCaptures": 0,
+                     *       "failedScans": 0,
                      *       "sha": "0123456789abcdef0123456789abcdef01234567",
                      *       "state": "complete",
                      *       "progress": {
@@ -1296,9 +1420,126 @@ export interface operations {
                     "application/json": components["schemas"]["Run"];
                 };
             };
+            /** @description Unchanged run */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    completeRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                r: components["parameters"]["Run"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sealed or previously sealed run */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            /** @description Missing uploads */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["AccessError"] & {
+                        missingDigests: string[];
+                    };
+                };
+            };
+            default: components["responses"]["AccessError"];
+        };
+    };
+    listRunCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                r: components["parameters"]["Run"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Capture outcomes and accessibility scans */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunCases"];
+                };
+            };
+            default: components["responses"]["AccessError"];
+        };
+    };
+    getArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                r: components["parameters"]["Run"];
+                digest: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PNG, no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": Blob;
+                };
+            };
+            default: components["responses"]["AccessError"];
+        };
+    };
+    putArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                r: components["parameters"]["Run"];
+                digest: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/png": Blob;
+            };
+        };
+        responses: {
+            /** @description Verified upload or matching replay */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            413: components["responses"]["AccessError"];
+            422: components["responses"]["AccessError"];
+            429: components["responses"]["AccessError"];
+            default: components["responses"]["AccessError"];
         };
     };
 }

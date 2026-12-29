@@ -4,3 +4,4 @@
 
 - [Accounts and sessions](sessions.md)
 - [Project access and credentials](access.md)
+- [Run submission and credential isolation](../../verify-ingest/features/upload.md)

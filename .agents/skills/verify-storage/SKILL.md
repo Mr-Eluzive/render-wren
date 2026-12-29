@@ -15,4 +15,6 @@ Run `pnpm verify:storage`. Both providers must pass the same contract before the
 
 ## Evidence and cleanup
 
+Run [verify-ingest](../verify-ingest/SKILL.md) for a failure between file publication and receipt creation. The next upload must verify and adopt the orphan before sealing.
+
 Read `evidence/storage.json` and `evidence/storage-perf.json`. The offline run places both beside `transcript.log` under `evidence/offline-<commit>/`. A visible partial object, acceptance of modified bytes or a measured run above 128 MiB additional peak RSS must fail. Run one check at a time per evidence directory. Each script removes its own temporary trees. Keep the reports and transcript.

@@ -7,6 +7,7 @@ import type axe from "axe-core"
 import { chromium, type Page } from "playwright"
 import { preview } from "vite"
 import type { components } from "../../packages/sdk/index.ts"
+import { inspectHistory, type SavedRun } from "../ingest/web.ts"
 
 declare global {
   interface Window {
@@ -140,7 +141,7 @@ async function maintainProject(page: Page) {
 }
 
 export async function verifyBrowser(origin: string, operator: components["schemas"]["Login"],
-  ada: components["schemas"]["Login"], cards: string, joinTeam: () => Promise<void>) {
+  ada: components["schemas"]["Login"], cards: string, joinTeam: () => Promise<void>, run: SavedRun) {
   const web = await startWeb(origin)
   const url = web.resolvedUrls!.local[0]
   const failures: string[] = []
@@ -179,6 +180,7 @@ export async function verifyBrowser(origin: string, operator: components["schema
         await heading(page, "Cards").waitFor()
         assert.equal(new URL(page.url()).pathname, `/projects/${cards}`)
         assert.equal((await page.request.get(`${url}api/v1/projects/${cards}/review-access`)).status(), 204)
+        await inspectHistory(page, run, capture)
       }
       const admin = await browser.newPage()
       admin.setDefaultTimeout(10_000)
@@ -191,14 +193,38 @@ export async function verifyBrowser(origin: string, operator: components["schema
       const dialog = admin.getByRole("alertdialog")
       await dialog.getByRole("button", { name: "Cancel" }).click()
       assert.ok(await remove.evaluate(button => document.activeElement === button))
+      const active = pages[0]
+      await active.locator(`a[href="/runs/${run.id}"]`).click()
+      await heading(active, "Illustrated card").waitFor()
+      const resume = Promise.withResolvers<void>()
+      const rechecking = active.waitForRequest("**/api/v1/session")
+      await active.route("**/api/v1/session", async route => {
+        await resume.promise
+        await route.continue()
+      }, { times: 1 })
       await remove.press("Enter")
       const removed = admin.waitForResponse(r => r.request().method() === "DELETE" && r.url().includes("/members/"))
       await dialog.getByRole("button", { name: "Confirm remove" }).click()
       assert.equal((await removed).status(), 204)
       await remove.waitFor({ state: "hidden" })
+      try {
+        await rechecking
+        await active.getByRole("link", { name: /Compact card/ }).click()
+        await heading(active, "Compact card").waitFor()
+      } finally {
+        resume.resolve()
+      }
+      await heading(active, "Run unavailable").waitFor()
+      assert.doesNotMatch(await active.locator("main").innerText(), /Compact card|Field guide/)
+      console.log("Changing cases during a revoked run refresh discarded the previous evidence")
+      await active.goBack()
+      await heading(active, "Run unavailable").waitFor()
+      await active.goBack()
+      await heading(active, "Project unavailable").waitFor()
       for (const page of pages) {
         const detail = `${url}api/v1/projects/${cards}`
         assert.equal((await page.request.get(detail)).status(), 404)
+        assert.equal((await page.request.get(`${url}api/v1/runs/${run.id}/artifacts/${run.digest}`)).status(), 404)
         const response = page.waitForResponse(detail)
         await page.evaluate(() => window.dispatchEvent(new Event("focus")))
         assert.equal((await response).status(), 404)

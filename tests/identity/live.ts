@@ -1,12 +1,17 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
+import { rmSync } from "node:fs"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Pool } from "pg"
 import { createServer } from "../../apps/api/identity/server.ts"
+import { migrateRuns } from "../../packages/db/runs/index.ts"
+import { diskStore } from "../../packages/storage/index.ts"
 import { createClient, type components } from "../../packages/sdk/index.ts"
+import { seedHistory } from "../ingest/fixtures.ts"
+import { verifyIngest } from "../ingest/live.ts"
 import { measurePicker } from "../perf/projects.ts"
 import { verifyBrowser, startWeb } from "./web.ts"
 
@@ -17,7 +22,16 @@ assert.ok(url.protocol === "postgres:" && url.hostname === "127.0.0.1" &&
   url.pathname === "/renderwren_test" && !url.search, "Disposable local test database required")
 url.pathname = "/renderwren_http_test"
 const pool = new Pool({ connectionString: url.href })
-const server = createServer(pool)
+async function scratch(prefix: string) {
+  const directory = await mkdtemp(join(tmpdir(), prefix))
+  // Vite can call process.exit() on SIGTERM before async cleanup finishes.
+  if (demo) process.once("exit", () => rmSync(directory, { recursive: true, force: true }))
+  return directory
+}
+
+const root = await scratch("wren-artifacts-")
+const store = diskStore(root)
+const server = createServer(pool, store)
 const operator = { email: "operator@example.test", password: randomBytes(18).toString("base64url") }
 const ada = { email: "ada@example.test", password: randomBytes(18).toString("base64url") }
 const results: string[] = []
@@ -48,7 +62,7 @@ async function login(origin: string, credentials: Login) {
 
 async function verifyPendingWrite(origin: string) {
   const { sdk } = await login(origin, operator)
-  const delayed = createServer(pool)
+  const delayed = createServer(pool, store)
   delayed.addHook("preHandler", async () => {
     assert.equal((await sdk.DELETE("/api/v1/session")).response.status, 204)
   })
@@ -121,6 +135,8 @@ async function exercise(origin: string) {
     await membership(true)
     await project("Wren Field Guide")
     await project("Checkout")
+    await seedHistory(origin, client, cards)
+    await seedHistory(origin, client, buttons)
     return
   }
 
@@ -144,7 +160,9 @@ async function exercise(origin: string) {
   const detail = expect(await reader.GET("/api/v1/projects/{p}", view(buttons)), 200)
   assert.deepEqual(detail.sources.map(source => source.kind).sort(), ["team", "user"])
   assert.equal((await reader.GET("/api/v1/projects/{p}/settings", view(buttons))).response.status, 403)
+  const checkRevocation = await verifyIngest(pool, origin, client, personalClient, cards, buttons, root)
   await membership(false)
+  await checkRevocation()
   assert.deepEqual(await visible(), before)
   assert.equal(await viaToken(), 404)
   assert.equal(await review(buttons), 403)
@@ -191,7 +209,8 @@ async function exercise(origin: string) {
   assert.equal((await createClient(origin, expired.secret).GET("/api/v1/credential")).response.status, 401)
   record("Last-maintainer, token isolation, rotation, expiry, revocation and audit checks passed")
 
-  await verifyBrowser(origin, operator, ada, cards, () => membership(true))
+  const run = await seedHistory(origin, client, cards)
+  await verifyBrowser(origin, operator, ada, cards, () => membership(true), run)
   assert.deepEqual(await visible(), before)
   record("Operator removed Ada from Design in Chromium. Both sessions lost Cards and retained Buttons.")
   const hidden = await project("Operator cannot read", person.user.id)
@@ -220,13 +239,14 @@ try {
   assert.equal(replay.status, 1, "operator bootstrap must only run once")
   assert.ok(replay.stderr.toString().includes("ALREADY_BOOTSTRAPPED"))
   record("Bootstrap succeeded once and rejected replay")
+  await migrateRuns(pool)
   const origin = await server.listen({ host: "127.0.0.1", port: 0 })
   await mkdir("evidence", { recursive: true })
   if (!demo) await verifyPendingWrite(origin)
   await exercise(origin)
   if (demo) {
     const web = await startWeb(origin, true)
-    const dir = await mkdtemp(join(tmpdir(), "renderwren-"))
+    const dir = await scratch("renderwren-")
     try {
       const file = join(dir, "accounts.txt")
       await writeFile(file, [operator, ada].map(user => `${user.email} ${user.password}\n`).join(""), { mode: 0o600 })
@@ -247,4 +267,5 @@ try {
 } finally {
   await server.close()
   await pool.end()
+  await rm(root, { recursive: true, force: true })
 }

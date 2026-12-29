@@ -50,7 +50,7 @@ function writer(request: FastifyRequest) {
   return { userId: actor(request), sessionHash: digest(secret) };
 }
 
-async function authenticate(pool: Pool, request: FastifyRequest) {
+export async function authenticate(pool: Pool, request: FastifyRequest) {
   const { authorization } = request.headers;
   if (authorization !== undefined) {
     if (!request.routeOptions.config.allowPersonalToken) throw new AccessError(401, "UNAUTHORIZED");

@@ -17,7 +17,7 @@ export function useWorkspace() {
 }
 
 export function navigate(href: string) {
-  if (href === location.pathname) return;
+  if (href === location.pathname + location.search) return;
   history.pushState(null, "", href);
   window.dispatchEvent(new PopStateEvent("popstate"));
 }

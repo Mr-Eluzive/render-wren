@@ -34,14 +34,19 @@ if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
       docker pull "$source_image"
       docker tag "$source_image" "$postgres"
       ;;
-    verify|demo)
+    verify|ingest|demo)
       start_postgres --publish 127.0.0.1::5432
+      pnpm --filter @renderwren/reference build
       pnpm --filter @renderwren/web build
-      if [[ $1 == verify ]]; then
+      if [[ $1 != demo ]]; then
         node --test packages/db/identity/db.test.ts
+        node --test packages/db/runs/*.test.ts
       fi
       node tests/identity/live.ts "$1"
+      if [[ $1 == ingest ]]; then
+        node tests/perf/ingest.ts
+      fi
       ;;
-    *) echo "Use pull, verify or demo" >&2; exit 1 ;;
+    *) echo "Use pull, verify, ingest or demo" >&2; exit 1 ;;
   esac
 fi

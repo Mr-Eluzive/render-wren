@@ -15,4 +15,6 @@ Run `bash deploy/offline.sh` from the repository root for committed HEAD. For lo
 
 ## Evidence and cleanup
 
+Check branch filtering, Back, reload and saved PNG access in the [run history procedure](../verify-ingest/features/history.md).
+
 Inspect `evidence/offline-<commit>/access/` and `transcript.log`. Cards must disappear after revocation. A saved link showing its former contents fails the test. The harness closes Chromium, the preview server, Fastify and PostgreSQL. Keep screenshots. Run one check at a time in each checkout.
