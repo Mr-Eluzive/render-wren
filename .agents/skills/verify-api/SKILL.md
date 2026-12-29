@@ -15,4 +15,6 @@ Run `bash deploy/offline.sh` at the repository root. It tests committed HEAD. Fo
 
 ## Evidence and cleanup
 
+For CI submission, polling and private images, follow [verify-ingest](../verify-ingest/SKILL.md). Only the submitting token can poll the run. A personal credential needs a current grant to read its screenshot.
+
 Read `identity.json`, `projects.json` and `transcript.log` under `evidence/offline-<commit>/`. A removed team grant must turn a successful Cards read into 404. Any stale success fails the run. Keep credentials and request headers out of evidence. The harness closes the API and removes the database on exit. Avoid concurrent runs in the same checkout.

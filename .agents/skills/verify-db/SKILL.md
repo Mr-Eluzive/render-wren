@@ -15,4 +15,6 @@ Run `bash deploy/offline.sh` from the repository root for committed HEAD. For lo
 
 ## Evidence and cleanup
 
+The launcher also runs `node --test packages/db/runs/*.test.ts`. Verify cross-project foreign keys, duplicate completion, rollback and cursor ordering. See [completion schedules](../verify-formal/SKILL.md).
+
 Read `evidence/offline-<commit>/transcript.log`. Check the [feature map](features/README.md) against the test names. A foreign key violation must yield SQLSTATE 23503. Both competing removals succeeding is a failure. The launcher removes its PostgreSQL container on exit. Keep the transcript and run only one writer per evidence directory.

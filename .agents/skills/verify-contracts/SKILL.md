@@ -17,4 +17,6 @@ Run `pnpm perf` for the 1,000-case check. For offline proof follow [the Docker p
 
 ## Evidence and cleanup
 
+For live API compatibility, run [verify-ingest](../verify-ingest/SKILL.md). It uploads `fixtures/neutral/success.json` and its matching PNG with curl, compares the live SDK and curl run responses and sends browser captures as binary SDK requests.
+
 Keep the terminal transcript, `evidence/contracts.json`, and `evidence/perf.json`. Docker records the commit, tool versions, and commands in its own evidence directory. The script closes only its own server on success or failure. Discard its token. Never record authorization headers.

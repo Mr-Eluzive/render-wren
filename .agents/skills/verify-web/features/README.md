@@ -5,3 +5,4 @@
 - [My projects](picker.md)
 - [Revoked links](revocation.md)
 - [Project settings](settings.md)
+- [Branch filters and protected screenshots](../../verify-ingest/features/history.md)

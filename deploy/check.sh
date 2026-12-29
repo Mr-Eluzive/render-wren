@@ -14,7 +14,11 @@ pnpm verify:contracts
 pnpm perf
 node tests/storage/live.ts
 node tests/storage/perf.ts
+pnpm verify:formal
+pnpm --filter @renderwren/reference build
 pnpm --filter @renderwren/web build
 node --test packages/db/identity/db.test.ts
+node --test packages/db/runs/*.test.ts
 node tests/identity/live.ts
+node tests/perf/ingest.ts
 pnpm verify:storybook

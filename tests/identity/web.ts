@@ -7,6 +7,7 @@ import type axe from "axe-core"
 import { chromium, type Page } from "playwright"
 import { preview } from "vite"
 import type { components } from "../../packages/sdk/index.ts"
+import { inspectHistory, type SavedRun } from "../ingest/web.ts"
 
 declare global {
   interface Window {
@@ -140,7 +141,7 @@ async function maintainProject(page: Page) {
 }
 
 export async function verifyBrowser(origin: string, operator: components["schemas"]["Login"],
-  ada: components["schemas"]["Login"], cards: string, joinTeam: () => Promise<void>) {
+  ada: components["schemas"]["Login"], cards: string, joinTeam: () => Promise<void>, run: SavedRun) {
   const web = await startWeb(origin)
   const url = web.resolvedUrls!.local[0]
   const failures: string[] = []
@@ -179,6 +180,7 @@ export async function verifyBrowser(origin: string, operator: components["schema
         await heading(page, "Cards").waitFor()
         assert.equal(new URL(page.url()).pathname, `/projects/${cards}`)
         assert.equal((await page.request.get(`${url}api/v1/projects/${cards}/review-access`)).status(), 204)
+        await inspectHistory(page, run, capture)
       }
       const admin = await browser.newPage()
       admin.setDefaultTimeout(10_000)
@@ -199,6 +201,7 @@ export async function verifyBrowser(origin: string, operator: components["schema
       for (const page of pages) {
         const detail = `${url}api/v1/projects/${cards}`
         assert.equal((await page.request.get(detail)).status(), 404)
+        assert.equal((await page.request.get(`${url}api/v1/runs/${run.id}/artifacts/${run.digest}`)).status(), 404)
         const response = page.waitForResponse(detail)
         await page.evaluate(() => window.dispatchEvent(new Event("focus")))
         assert.equal((await response).status(), 404)

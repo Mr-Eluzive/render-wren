@@ -1,10 +1,36 @@
-# Local contract server
+# Live API and local contract server
 
-The [OpenAPI document](openapi.json) describes two servers. `pnpm contract` runs the stateless run examples below. `pnpm api` runs the [account and project API](../../README.md#try-project-access) with PostgreSQL.
+The [OpenAPI document](openapi.json) describes the [live API](../../README.md#try-project-access) with PostgreSQL and a private artifact directory. `pnpm contract` still runs the stateless examples below.
 
 For the same-origin browser app, sign in with `createClient("").POST("/api/v1/session", { body: { email, password } })`. Use `createClient("", { csrf: data.csrf })` for authenticated writes after a successful login. `GET /api/v1/session` restores the session after reload. `DELETE /api/v1/session` signs out that session.
 
-Pass a personal bearer token to `createClient(origin, token)` to read accessible projects and check reviewer access. Each request uses current grants. A project token can only inspect its own identity at `/api/v1/credential` until the run service ships. Use the creation or rotation response to save a token in a secret store. Listings omit secrets.
+Pass a personal bearer token to `createClient(origin, token)` to read accessible projects, runs, cases and images. Each request uses current grants. A project token can inspect its own identity at `/api/v1/credential`, submit runs and poll those submissions. Rotation revokes the old token. Save its replacement in a secret store. Listings omit secrets.
+
+## Upload the neutral fixture
+
+Start the live API. In **Project settings → Tokens**, create a project token. Set `RENDERWREN_TOKEN` privately and set `PROJECT` to the project UUID from the project URL. From the repository root, run these Bash commands with curl 7.82 or newer. Keep `KEY` for retries. Generate a fresh key for a new run.
+
+```bash
+set -euo pipefail
+API=http://127.0.0.1:3001/api/v1
+KEY=$(node -p 'crypto.randomUUID()')
+send() {
+  printf 'Authorization: Bearer %s\n' "$RENDERWREN_TOKEN" |
+    curl -q --fail-with-body --silent --show-error -H @- "$@"
+}
+submission=$(send -H "Idempotency-Key: $KEY" --json @fixtures/neutral/success.json "$API/projects/$PROJECT/runs")
+run=$(node -p 'JSON.parse(process.argv[1]).id' "$submission")
+digest=$(node -p 'require("./fixtures/neutral/success.json").cases[0].image.sha256')
+send -H 'Content-Type: image/png' -T fixtures/neutral/success.png "$API/runs/$run/artifacts/$digest"
+send -X POST "$API/runs/$run/complete"
+send "$API/runs/$run"
+```
+
+The first POST returns 201 with `id`, `reviewUrl` and `missingDigests`. Repeat it with the same project token, key and manifest to resume with 200. A changed payload returns 409. If the original token expires or rotates before completion, start a new run with a new key. A manifest can declare up to 512 MiB of distinct images. Send each missing image as raw PNG bytes. A successful PUT returns 204. Repeating a PUT verifies the content again. Each API process accepts four simultaneous transfers per project with a 30-second deadline per image. Honor `Retry-After` on overload.
+
+Completion returns 409 with `missingDigests` until all verified receipts exist. Success and replay return 202. Open `reviewUrl` on the web origin as an authorized user. This phase ends at `queued`. Comparison counts remain provisional until a worker processes the jobs.
+
+The TypeScript client accepts a `Blob` for a PUT with `headers: { "Content-Type": "image/png" }`. Use `parseAs: "blob"` or `"arrayBuffer"` for image reads. List history at `GET /api/v1/projects/{p}/runs?branch=feature%2Fcards`. Pass the same filters and the returned `nextCursor` as `cursor` for the next page.
 
 ## Run the fixture server
 
